@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-# Äratab ekraani nupuvajutusel. Tavaliselt teeb seda gnome-settings-daemon, mida see sessioon ei käivita.
+# Wakes the screen on a key press. Normally gnome-settings-daemon does this, but this session does not start it.
 import sys
 from gi.repository import Gio, GLib
 bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
@@ -13,12 +13,12 @@ def arm():
     global watch
     try:
         if watch is None and call(SS, "GetActive").unpack()[0]:
-            watch = call(IM, "AddUserActiveWatch").unpack()[0]; log("ekraan kustus, valve", watch)
-    except GLib.Error as e: log("viga:", e.message)
+            watch = call(IM, "AddUserActiveWatch").unpack()[0]; log("screen off, watch", watch)
+    except GLib.Error as e: log("error:", e.message)
     return False
 def changed(c, s, p, i, sig, par):
     global watch
-    if par.unpack()[0]: GLib.timeout_add(700, arm)   # nupu lahtilaskmine ei tohi kohe äratada
+    if par.unpack()[0]: GLib.timeout_add(700, arm)   # releasing the key must not wake it at once
     elif watch is not None:
         try: call(IM, "RemoveWatch", GLib.Variant("(u)", (watch,)))
         except GLib.Error: pass
@@ -26,10 +26,10 @@ def changed(c, s, p, i, sig, par):
 def fired(c, s, p, i, sig, par):
     global watch
     if par.unpack()[0] != watch: return
-    watch = None; log("tegevus, äratan")
+    watch = None; log("activity, waking")
     try: call(SS, "SetActive", GLib.Variant("(b)", (False,)))
-    except GLib.Error as e: log("viga:", e.message)
+    except GLib.Error as e: log("error:", e.message)
 F = Gio.DBusSignalFlags.NONE
 bus.signal_subscribe(SS[0], SS[2], "ActiveChanged", SS[1], None, F, changed)
 bus.signal_subscribe(IM[0], IM[2], "WatchFired", IM[1], None, F, fired)
-arm(); log("töötab"); GLib.MainLoop().run()
+arm(); log("running"); GLib.MainLoop().run()

@@ -2,8 +2,7 @@
 
 ## What the files do
 
-Many names and all comments are in Estonian. In logs, `VALMIS` means done, `VIGA` error, `PEATUS` stopped and
-`BLOKEERITUD` blocked by the crash lock.
+Many file names are Estonian words; this table explains them. The crash lock file is called `pooleli` ("unfinished").
 
 | Name | Meaning | Job |
 |---|---|---|

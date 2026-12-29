@@ -14,4 +14,4 @@ if __name__=='__main__':
     if len(sys.argv)==4: tee(loe(sys.argv[1]),open(sys.argv[2],'rb').read(),sys.argv[3])
     for p in ([sys.argv[3]] if len(sys.argv)==4 else sys.argv[1:]):
         b=loe(p); g=lambda x:hashlib.sha256(x).hexdigest()[:12]
-        import re; v=re.search(rb'Linux version [^\n]*?(#\d+[^\n\0]*)',b['k']); print(p.split('/')[-1],'v',b['ver'],'kern',len(b['k']),g(b['k']),(v[1] if v else b'pakitud')[:45],'rd',g(b['r']),'dtb',g(b['dtb']),'sec',len(b['s']),b['rdt']); print('   ',b['cmd'][:420])
+        import re; v=re.search(rb'Linux version [^\n]*?(#\d+[^\n\0]*)',b['k']); print(p.split('/')[-1],'v',b['ver'],'kern',len(b['k']),g(b['k']),(v[1] if v else b'compressed')[:45],'rd',g(b['r']),'dtb',g(b['dtb']),'sec',len(b['s']),b['rdt']); print('   ',b['cmd'][:420])

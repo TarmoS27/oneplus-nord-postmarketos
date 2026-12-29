@@ -1,5 +1,5 @@
-// avicii: tõlk hexagonrpcd (uue kerneli /dev/fastrpc-* liides) -> 4.19 allavoolu /dev/adsprpc-smd.
-// Kasutus: LD_PRELOAD ainult hexagonrpcd-le. Ei kirjuta midagi riistvarasse ise; ainult teisendab ioctl-e.
+// avicii: translator from hexagonrpcd (new kernel's /dev/fastrpc-* interface) to the downstream 4.19 /dev/adsprpc-smd.
+// Use: LD_PRELOAD for hexagonrpcd only. Writes nothing to hardware by itself; it only converts ioctls.
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <errno.h>
@@ -42,11 +42,11 @@ int open(const char *p, int fl, ...) {
 	if (fl & O_CREAT) { va_list a; va_start(a, fl); m = va_arg(a, int); va_end(a); }
 	if (p && strncmp(p, "/dev/fastrpc-adsp", 17) == 0) {
 		if (!r_ioctl) r_ioctl = dlsym(RTLD_NEXT, "ioctl");
-		int fd = r_open("/dev/adsprpc-smd-secure", O_RDWR);   /* ATTACH nõuab turvalist sõlme */
+		int fd = r_open("/dev/adsprpc-smd-secure", O_RDWR);   /* ATTACH needs the secure node */
 		if (fd < 0) return fd;
-		uint32_t info = 0;                       /* ADSP domeen */
-		if (r_ioctl(fd, DS_GETINFO, &info) < 0) fprintf(stderr, "tõlk: GETINFO viga %d\n", errno);
-		rpc_fd = fd; fprintf(stderr, "tõlk: %s -> /dev/adsprpc-smd-secure (fd %d)\n", p, fd);
+		uint32_t info = 0;                       /* ADSP domain */
+		if (r_ioctl(fd, DS_GETINFO, &info) < 0) fprintf(stderr, "translator: GETINFO error %d\n", errno);
+		rpc_fd = fd; fprintf(stderr, "translator: %s -> /dev/adsprpc-smd-secure (fd %d)\n", p, fd);
 		return fd;
 	}
 	return r_open(p, fl, m);
@@ -60,7 +60,7 @@ int ioctl(int fd, int req, ...) {
 	if (r == ML_INIT_ATTACH_SNS || r == ML_INIT_ATTACH) {
 		struct ds_init i = { .flags = r == ML_INIT_ATTACH_SNS ? 3 : 0, .filefd = -1, .memfd = -1 };
 		int ret = r_ioctl(fd, DS_INIT, &i);
-		fprintf(stderr, "tõlk: INIT(%u) -> %d %s\n", i.flags, ret, ret ? strerror(errno) : "");
+		fprintf(stderr, "translator: INIT(%u) -> %d %s\n", i.flags, ret, ret ? strerror(errno) : "");
 		return ret;
 	}
 	if (r == ML_INVOKE) {
@@ -75,12 +75,12 @@ int ioctl(int fd, int req, ...) {
 	if (r == ML_MMAP) {
 		struct ml_mmap *m = arg; struct ds_mmap64 d = { m->fd, m->flags, m->vaddrin, m->size, 0 };
 		int ret = r_ioctl(fd, DS_MMAP64, &d); m->vaddrout = d.vaddrout;
-		fprintf(stderr, "tõlk: MMAP %llu -> %d\n", (unsigned long long)m->size, ret);
+		fprintf(stderr, "translator: MMAP %llu -> %d\n", (unsigned long long)m->size, ret);
 		return ret;
 	}
 	if (r == ML_MUNMAP) {
 		struct ml_munmap *m = arg; struct ds_munmap64 d = { m->vaddrout, m->size };
 		return r_ioctl(fd, DS_MUNMAP64, &d);
 	}
-	fprintf(stderr, "tõlk: tundmatu ioctl %#x\n", r); errno = ENOTTY; return -1;
+	fprintf(stderr, "translator: unknown ioctl %#x\n", r); errno = ENOTTY; return -1;
 }

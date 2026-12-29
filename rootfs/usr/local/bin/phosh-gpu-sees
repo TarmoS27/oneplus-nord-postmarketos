@@ -1,5 +1,5 @@
 #!/bin/sh
-# phoci sees: rakendused kasutavad endiselt süsteemi Mesat ja protsessorit
+# runs inside phoc: apps still use the system Mesa and the CPU
 P=$(cat "$XDG_RUNTIME_DIR/avicii-phoc.pid")
 if [ "$AVICII_REZIIM" = proov ]; then ( sleep 120; kill $P; sleep 5; kill -9 $P ) & 
 else ( sleep 30; kill -0 $P && rm -f "$AVICII_K" ) & fi

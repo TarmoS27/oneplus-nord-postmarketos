@@ -4,7 +4,8 @@ You need a OnePlus Nord AC2003 with an unlocked bootloader, a Linux PC, a USB ca
 Other Nord variants (AC2001, for example) were not tested.
 
 **How far this was tested.** The services come from a working phone. Rebuilding the programs in `src/`, hexagonrpcd and the
-camera helpers from this repository gave files identical to the ones on that phone. `install.sh` was tested in an empty
+camera helpers from this repository gave files identical to the ones on that phone. Afterwards the
+comments and messages were translated from Estonian to English; that version has not run on a phone yet. `install.sh` was tested in an empty
 directory, not on a freshly installed phone. The three modem programs also build, but the rebuilt `tqftpserv` is not byte-identical and
 was not run on the phone. Expect to fix small things, and please report them.
 
@@ -108,7 +109,7 @@ If a GPU start fails, the next login uses the CPU again by itself. To allow anot
 ## Updating
 
 Run `sudo /usr/local/sbin/avicii-uuenda` instead of a plain `apk upgrade`. It makes a backup, shows the list, asks you to
-type `JAH` (yes) and checks the result. Its messages are in Estonian.
+type `YES` and checks the result.
 
 ## When something does not start
 

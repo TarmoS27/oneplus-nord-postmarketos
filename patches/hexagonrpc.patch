@@ -6,7 +6,7 @@ index 2488c68..d5736b2 100644
  	 * Some platforms need this in / and some need it in /mnt/vendor. Form
  	 * a hard link between both locations.
  	 */
-+	/* avicii: kogu persist/sensors/registry kaust (registry/ + sns_reg_version jt) on -R all sensors/registry */
++	/* avicii: the whole persist/sensors/registry directory (registry/ + sns_reg_version etc.) is sensors/registry under -R */
  	persist_dir = hfs_mkdir("persist", 1,
  				hfs_mkdir("sensors", 1,
 -					hfs_mkdir("registry", 1,

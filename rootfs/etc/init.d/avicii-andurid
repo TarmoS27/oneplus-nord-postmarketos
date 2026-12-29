@@ -1,6 +1,6 @@
 #!/sbin/openrc-run
-# Andurite failiabi helikiibi anduriosale (hexagonrpcd + tõlk allavoolu adsprpc jaoks). persist-i ei puuduta.
-description="OnePlus Nord andurid (SSC failiabi)"
+# File server for the sensor part of the audio chip (hexagonrpcd + translator for the downstream adsprpc). Does not touch persist.
+description="OnePlus Nord sensors (SSC file server)"
 supervisor=supervise-daemon
 command=/usr/local/sbin/avicii-andurid-run
 command_user=fastrpc:fastrpc
@@ -9,11 +9,11 @@ respawn_max=5
 depend() { after avicii-heli; before iio-sensor-proxy; }
 start_pre() {
 	checkpath -f -o fastrpc:fastrpc -m 0644 /var/log/avicii-andurid.log
-	# helikiip (ADSP) peab üleval olema; avicii-heli käivitab selle
+	# the audio chip (ADSP) must be up; avicii-heli starts it
 	local i=0
 	while [ $i -lt 60 ]; do
 		for d in /sys/bus/msm_subsys/devices/*; do [ "$(cat $d/name)" = adsp ] && [ "$(cat $d/state)" = ONLINE ] && return 0; done
 		sleep 1; i=$((i+1))
 	done
-	eerror "ADSP ei tõusnud"; return 1
+	eerror "ADSP did not come up"; return 1
 }

@@ -1,5 +1,5 @@
 #!/sbin/openrc-run
-description="OnePlus Nord puuteekraani äratus"
+description="OnePlus Nord touchscreen wake-up"
 command=/usr/local/sbin/avicii-puude
 command_background=yes
 pidfile=/run/avicii-puude.pid

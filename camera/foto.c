@@ -1,5 +1,5 @@
-/* avicii-foto: teeb ühe foto otse vendori camera3 HAL-iga (Androidi chrootis, bionic).
-   Puhvrid AHardwareBuffer kaudu (gralloc allocator-teenus). Ei kirjuta midagi peale /data/avicii-foto/. */
+/* avicii-foto: takes one photo directly with the vendor camera3 HAL (in an Android chroot, bionic).
+   Buffers via AHardwareBuffer (gralloc allocator service). Writes nothing except /data/avicii-foto/. */
 #include <stdint.h>
 #include <stddef.h>
 #include <string.h>
@@ -81,7 +81,7 @@ extern int AHardwareBuffer_unlock(AHardwareBuffer*, int32_t*);
 
 static pthread_mutex_t mu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t cv = PTHREAD_COND_INITIALIZER;
-static int done_bufs[64]; /* frame_number -> tagasi tulnud puhvreid */
+static int done_bufs[64]; /* frame_number -> buffers returned */
 static int errors;
 
 static void on_result(const camera3_callback_ops_t *o, const camera3_capture_result_t *r) {
@@ -90,7 +90,7 @@ static void on_result(const camera3_callback_ops_t *o, const camera3_capture_res
   for (uint32_t i = 0; i < r->num_output_buffers; i++) {
     const camera3_stream_buffer_t *b = &r->output_buffers[i];
     if (b->release_fence >= 0) { struct pollfd p = { b->release_fence, POLLIN, 0 }; poll(&p, 1, 3000); close(b->release_fence); }
-    if (b->status) { L("  kaader %u: puhvri viga (status %d)\n", r->frame_number, b->status); errors++; }
+    if (b->status) { L("  frame %u: buffer error (status %d)\n", r->frame_number, b->status); errors++; }
     done_bufs[r->frame_number & 63]++;
   }
   pthread_cond_broadcast(&cv);
@@ -98,12 +98,12 @@ static void on_result(const camera3_callback_ops_t *o, const camera3_capture_res
 }
 static void on_notify(const camera3_callback_ops_t *o, const camera3_notify_msg_t *m) {
   (void)o;
-  if (m->type == 1) { L("  HAL teatas vea: kaader %u kood %d\n", m->m.error.frame_number, m->m.error.error_code); pthread_mutex_lock(&mu); errors++; pthread_cond_broadcast(&cv); pthread_mutex_unlock(&mu); }
+  if (m->type == 1) { L("  HAL reported an error: frame %u code %d\n", m->m.error.frame_number, m->m.error.error_code); pthread_mutex_lock(&mu); errors++; pthread_cond_broadcast(&cv); pthread_mutex_unlock(&mu); }
 }
 static int req_bufs(const camera3_callback_ops_t *o, uint32_t n, const void *a, uint32_t *nr, void *r) { (void)o;(void)n;(void)a;(void)r; *nr = 0; return 1; }
 static void ret_bufs(const camera3_callback_ops_t *o, uint32_t n, const camera3_stream_buffer_t *const *b) { (void)o;(void)n;(void)b; }
 static camera3_callback_ops_t cbops = { on_result, on_notify, req_bufs, ret_bufs };
-static void st_cb(const camera_module_callbacks_t *c, int id, int s) { (void)c; L("  kaamera %d olek %d\n", id, s); }
+static void st_cb(const camera_module_callbacks_t *c, int id, int s) { (void)c; L("  camera %d status %d\n", id, s); }
 static void to_cb(const camera_module_callbacks_t *c, const char *id, int s) { (void)c;(void)id;(void)s; }
 static camera_module_callbacks_t modcb = { st_cb, to_cb };
 
@@ -126,12 +126,12 @@ static void png_chunk(FILE *f, const char *t, const uint8_t *d, uint32_t n) {
   uint8_t h[8]; be32(h, n); memcpy(h+4, t, 4); fwrite(h, 1, 8, f); if (n) fwrite(d, 1, n, f);
   unsigned long c = crc32(0, (const uint8_t*)t, 4); if (n) c = crc32(c, d, n); uint8_t cc[4]; be32(cc, c); fwrite(cc, 1, 4, f); }
 static void save_png(AHardwareBuffer *ab, uint32_t w, uint32_t h, int rot, const char *path) {
-  /* rot: 0, 90 (päripäeva) või 270 — pildi püstiseks pööramine sensori suuna järgi */
+  /* rot: 0, 90 (clockwise) or 270 - turns the picture upright according to the sensor orientation */
   AHardwareBuffer_Planes pl; memset(&pl, 0, sizeof pl);
-  if (AHardwareBuffer_lockPlanes(ab, CPU_READ, -1, NULL, &pl) || pl.planeCount < 3) { L("YUV lukustus ebaõnnestus (png)\n"); return; }
+  if (AHardwareBuffer_lockPlanes(ab, CPU_READ, -1, NULL, &pl) || pl.planeCount < 3) { L("YUV lock failed (png)\n"); return; }
   uint32_t ow = rot ? h : w, oh = rot ? w : h;
   size_t rl = (size_t)ow * 3 + 1, raw_n = rl * oh; uint8_t *raw = malloc(raw_n);
-  if (!raw) { AHardwareBuffer_unlock(ab, NULL); L("mälu otsas\n"); return; }
+  if (!raw) { AHardwareBuffer_unlock(ab, NULL); L("out of memory\n"); return; }
   const uint8_t *P0 = pl.planes[0].data, *PU = pl.planes[2].data, *PV = pl.planes[1].data;
   uint32_t s0 = pl.planes[0].rowStride, sU = pl.planes[2].rowStride, sV = pl.planes[1].rowStride;
   uint32_t p0 = pl.planes[0].pixelStride, pU = pl.planes[2].pixelStride, pV = pl.planes[1].pixelStride;
@@ -147,17 +147,17 @@ static void save_png(AHardwareBuffer *ab, uint32_t w, uint32_t h, int rot, const
   }
   AHardwareBuffer_unlock(ab, NULL);
   unsigned long zn = compressBound(raw_n); uint8_t *z = malloc(zn);
-  if (!z || compress2(z, &zn, raw, raw_n, 3)) { L("pakkimine ebaõnnestus\n"); free(raw); free(z); return; }
+  if (!z || compress2(z, &zn, raw, raw_n, 3)) { L("compression failed\n"); free(raw); free(z); return; }
   free(raw);
-  FILE *f = fopen(path, "wb"); if (!f) { L("ei saa kirjutada %s\n", path); free(z); return; }
+  FILE *f = fopen(path, "wb"); if (!f) { L("cannot write %s\n", path); free(z); return; }
   fwrite("\x89PNG\r\n\x1a\n", 1, 8, f);
   uint8_t ih[13]; be32(ih, ow); be32(ih+4, oh); ih[8]=8; ih[9]=2; ih[10]=ih[11]=ih[12]=0;
   png_chunk(f, "IHDR", ih, 13); png_chunk(f, "IDAT", z, zn); png_chunk(f, "IEND", NULL, 0); fclose(f); free(z);
-  L("salvestatud %s (%ux%u, %lu baiti)\n", path, ow, oh, zn);
+  L("saved %s (%ux%u, %lu bytes)\n", path, ow, oh, zn);
 }
 static void save_ppm(AHardwareBuffer *ab, uint32_t w, uint32_t h, const char *path) {
   AHardwareBuffer_Planes pl; memset(&pl, 0, sizeof pl);
-  if (AHardwareBuffer_lockPlanes(ab, CPU_READ, -1, NULL, &pl) || pl.planeCount < 3) { L("YUV lukustus ebaõnnestus\n"); return; }
+  if (AHardwareBuffer_lockPlanes(ab, CPU_READ, -1, NULL, &pl) || pl.planeCount < 3) { L("YUV lock failed\n"); return; }
   FILE *f = fopen(path, "wb"); if (!f) { AHardwareBuffer_unlock(ab, NULL); return; }
   fprintf(f, "P6\n%u %u\n255\n", w, h);
   unsigned char *row = malloc(w * 3);
@@ -173,18 +173,18 @@ static void save_ppm(AHardwareBuffer *ab, uint32_t w, uint32_t h, const char *pa
     fwrite(row, 1, w * 3, f);
   }
   free(row); fclose(f); AHardwareBuffer_unlock(ab, NULL);
-  L("salvestatud %s (%ux%u)\n", path, w, h);
+  L("saved %s (%ux%u)\n", path, w, h);
 }
 
 static int save_jpeg(AHardwareBuffer *ab, uint32_t size, const char *path) {
   void *p = NULL;
-  if (AHardwareBuffer_lock(ab, CPU_READ, -1, NULL, &p) || !p) { L("JPEG lukustus ebaõnnestus\n"); return -1; }
+  if (AHardwareBuffer_lock(ab, CPU_READ, -1, NULL, &p) || !p) { L("JPEG lock failed\n"); return -1; }
   const uint8_t *d = p; uint32_t len = 0;
   struct { uint16_t id; uint32_t size; } blob; memcpy(&blob, d + size - sizeof blob, sizeof blob);
   if (blob.id == 0x00FF && blob.size > 0 && blob.size < size) len = blob.size;
   else if (d[0] == 0xFF && d[1] == 0xD8) { for (uint32_t i = size - 2; i > 2; i--) if (d[i] == 0xFF && d[i+1] == 0xD9) { len = i + 2; break; } }
-  L("JPEG: algus %02x %02x, blob id %#x, pikkus %u\n", d[0], d[1], blob.id, len);
-  if (len) { FILE *f = fopen(path, "wb"); if (f) { fwrite(d, 1, len, f); fclose(f); L("salvestatud %s (%u baiti)\n", path, len); } }
+  L("JPEG: start %02x %02x, blob id %#x, length %u\n", d[0], d[1], blob.id, len);
+  if (len) { FILE *f = fopen(path, "wb"); if (f) { fwrite(d, 1, len, f); fclose(f); L("saved %s (%u bytes)\n", path, len); } }
   AHardwareBuffer_unlock(ab, NULL);
   return len ? 0 : -1;
 }
@@ -195,17 +195,17 @@ int main(int argc, char **argv) {
   int jpeg = argc > 3 && !strcmp(argv[3], "jpeg");
   int nopreview_save = argc > 4;
   const camera_module_t *m = NULL;
-  L("== avicii-foto: kaamera %s\n", cam);
-  if (hw_get_module("camera", (const hw_module_t**)&m) || !m) { L("hw_get_module ebaõnnestus\n"); return 2; }
-  L("moodul: %s (api %#x)\n", m->common.name, m->common.module_api_version);
+  L("== avicii-foto: camera %s\n", cam);
+  if (hw_get_module("camera", (const hw_module_t**)&m) || !m) { L("hw_get_module failed\n"); return 2; }
+  L("module: %s (api %#x)\n", m->common.name, m->common.module_api_version);
   if (m->get_vendor_tag_ops) { static vendor_tag_ops_t vt; m->get_vendor_tag_ops(&vt); L("vendor tags: %d\n", set_camera_metadata_vendor_ops(&vt)); }
   if (m->init && (m->common.module_api_version & 0xff) >= 4) L("init: %d\n", m->init());
   m->set_callbacks(&modcb);
-  L("kaameraid: %d\n", m->get_number_of_cameras());
+  L("cameras: %d\n", m->get_number_of_cameras());
   struct camera_info ci; memset(&ci, 0, sizeof ci);
   int id = atoi(cam);
-  if (m->get_camera_info(id, &ci)) { L("get_camera_info ebaõnnestus\n"); return 3; }
-  L("suund %d, pööre %d, seadme versioon %#x\n", ci.facing, ci.orientation, ci.device_version);
+  if (m->get_camera_info(id, &ci)) { L("get_camera_info failed\n"); return 3; }
+  L("facing %d, rotation %d, device version %#x\n", ci.facing, ci.orientation, ci.device_version);
   camera_metadata_ro_entry_t e;
   uint32_t bw = 0, bh = 0, yw = 0, yh = 0, jmax = 0;
   if (!find_camera_metadata_ro_entry(ci.static_camera_characteristics, TAG_SCALER_STREAM_CONFIGS, &e))
@@ -221,12 +221,12 @@ int main(int argc, char **argv) {
   if (!find_camera_metadata_ro_entry(ci.static_camera_characteristics, TAG_SCALER_STREAM_CONFIGS, &e))
     for (size_t i = 0; i + 3 < e.count; i += 4) { int32_t *q = e.data.i32 + i; if (q[3] || q[0] != FMT_YUV) continue;
       if ((uint64_t)q[1]*bh == (uint64_t)q[2]*bw && (uint32_t)q[1] > fw) { fw = q[1]; fh = q[2]; } }
-  L("suurim YUV %ux%u\n", fw, fh);
+  L("largest YUV %ux%u\n", fw, fh);
   { int fd = open("/data/avicii-foto/omadused.txt", O_WRONLY|O_CREAT|O_TRUNC, 0644); if (fd >= 0) { dump_camera_metadata(ci.static_camera_characteristics, fd, 2); close(fd); } }
   if (!find_camera_metadata_ro_entry(ci.static_camera_characteristics, TAG_JPEG_MAX_SIZE, &e) && e.count) jmax = e.data.i32[0];
-  if (!jmax && bw) { jmax = bw * bh * 3 / 2; L("JPEG_MAX_SIZE puudub, kasutan %u\n", jmax); }
-  L("JPEG suurim %ux%u (puhver %u B), eelvaade YUV %ux%u\n", bw, bh, jmax, yw, yh);
-  if (!bw || !yw || !jmax || !fw) { L("sobivaid voogusid ei leitud\n"); return 4; }
+  if (!jmax && bw) { jmax = bw * bh * 3 / 2; L("JPEG_MAX_SIZE missing, using %u\n", jmax); }
+  L("JPEG largest %ux%u (buffer %u B), preview YUV %ux%u\n", bw, bh, jmax, yw, yh);
+  if (!bw || !yw || !jmax || !fw) { L("no suitable streams found\n"); return 4; }
 
   hw_device_t *hd = NULL;
   int r = m->common.methods->open(&m->common, cam, &hd);
@@ -248,12 +248,12 @@ int main(int argc, char **argv) {
   AHardwareBuffer_Desc dj = { jmax, 1, 1, FMT_BLOB, (uint64_t)sj.usage | CPU_READ, 0, 0, 0 };
   if (!jpeg) { dj.width = fw; dj.height = fh; dj.format = FMT_YUV; }
   int ra = AHardwareBuffer_allocate(&dy, &ay), rb = AHardwareBuffer_allocate(&dj, &aj);
-  L("puhvrid: yuv %d, jpeg %d\n", ra, rb); if (ra || rb) return 8;
+  L("buffers: yuv %d, jpeg %d\n", ra, rb); if (ra || rb) return 8;
   buffer_handle_t hy = AHardwareBuffer_getNativeHandle(ay), hj = AHardwareBuffer_getNativeHandle(aj);
 
   camera_metadata_t *prev = clone_camera_metadata(dev->ops->construct_default_request_settings(dev, 1));
   camera_metadata_t *still = clone_camera_metadata(dev->ops->construct_default_request_settings(dev, 2));
-  L("vaikeseaded: eelvaade %p, foto %p\n", (void*)prev, (void*)still);
+  L("default settings: preview %p, photo %p\n", (void*)prev, (void*)still);
   if (!prev || !still) return 9;
 
   uint32_t fn = 0;
@@ -261,26 +261,26 @@ int main(int argc, char **argv) {
     camera3_stream_buffer_t ob = { &sy, &hy, 0, -1, -1 };
     camera3_capture_request_t rq = { fn, (i == 0) ? prev : NULL, NULL, 1, &ob, 0, NULL, NULL };
     r = dev->ops->process_capture_request(dev, &rq);
-    if (r) { L("eelvaate päring %u: %d\n", fn, r); return 10; }
-    if (!wait_frame(fn, 1, 5000)) { L("eelvaate kaader %u ei tulnud tagasi\n", fn); return 11; }
+    if (r) { L("preview request %u: %d\n", fn, r); return 10; }
+    if (!wait_frame(fn, 1, 5000)) { L("preview frame %u did not come back\n", fn); return 11; }
   }
-  L("eelvaade: %d kaadrit, vigu %d\n", nprev, errors);
+  L("preview: %d frames, errors %d\n", nprev, errors);
   camera3_stream_buffer_t ob2[2] = { { &sy, &hy, 0, -1, -1 }, { &sj, &hj, 0, -1, -1 } };
   camera3_capture_request_t rq2 = { fn, still, NULL, 2, ob2, 0, NULL, NULL };
   r = dev->ops->process_capture_request(dev, &rq2);
-  L("foto päring: %d\n", r);
+  L("photo request: %d\n", r);
   int got = r ? 0 : wait_frame(fn, 2, 10000);
-  L("foto %s, vigu %d\n", got ? "valmis" : "EI TULNUD", errors);
+  L("photo %s, errors %d\n", got ? "ready" : "DID NOT ARRIVE", errors);
   if (!nopreview_save) save_ppm(ay, yw, yh, "/data/avicii-foto/eelvaade.ppm");
   if (got && jpeg) save_jpeg(aj, jmax, "/data/avicii-foto/foto.jpg");
   if (got && !jpeg) save_png(aj, fw, fh, (ci.orientation == 90 || ci.orientation == 270) ? ci.orientation : 0, argc > 4 ? argv[4] : "/data/avicii-foto/foto.png");
   if (dev->ops->flush) dev->ops->flush(dev);
   hd->close(hd);
-  L("== valmis\n");
+  L("== done\n");
   _exit(got ? 0 : 12);
 }
 
-/* bionic käivitus ilma NDK crtbegin-ita */
+/* bionic start-up without the NDK's crtbegin */
 typedef struct { void (**preinit_array)(void); void (**init_array)(void); void (**fini_array)(void); } structors_array_t;
 extern void __libc_init(void*, void (*)(void), int (*)(int, char**, char**), structors_array_t*) __attribute__((noreturn));
 static int main3(int c, char **v, char **e) { (void)e; return main(c, v); }

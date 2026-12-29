@@ -1,5 +1,5 @@
 #!/bin/sh
-# Säästlikum protsessor OnePlusi init.qcom.post_boot.sh (lito) väärtustega. Argument: kiirus | puhkus | (tühi = mõlemad)
+# Lower CPU power use with the values from OnePlus' init.qcom.post_boot.sh (lito). Argument: kiirus (speed) | puhkus (idle) | (empty = both)
 F=/sys/devices/system/cpu/cpufreq
 if [ "$1" != puhkus ]; then
 	for p in 0 6 7; do

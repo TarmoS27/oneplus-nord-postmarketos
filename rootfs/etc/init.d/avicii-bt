@@ -2,13 +2,13 @@
 description="OnePlus Nord Bluetooth"
 depend() { need avicii-modem; after avicii-wifi bluetooth rfkill; }
 start() {
-	ebegin "Bluetooth käivitus taustal"
+	ebegin "Starting Bluetooth in the background"
 	setsid /usr/local/sbin/avicii-bt-start >> /var/log/avicii-bt.log 2>&1 < /dev/null &
 	eend 0
 }
 stop() {
-	ebegin "Bluetooth seiskamine"
-	# NB: init-skripti enda protsessinimi on samuti "avicii-bt", seega otsi täpse käsurea järgi
+	ebegin "Stopping Bluetooth"
+	# NB: this init script's own process name is also "avicii-bt", so match the exact command line
 	pkill -TERM -f '^/bin/sh /usr/local/sbin/avicii-bt-start'
 	pkill -TERM -f '^/usr/local/lib/avicii-bt/avicii-bt '
 	local i=0; while pgrep -f '^/usr/local/lib/avicii-bt/avicii-bt ' >/dev/null && [ $i -lt 30 ]; do sleep 0.1; i=$((i+1)); done

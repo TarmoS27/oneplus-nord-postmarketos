@@ -1,8 +1,8 @@
 #!/sbin/openrc-run
-description="OnePlus Nord heli käivitus"
+description="OnePlus Nord sound start"
 depend() { need avicii-modem; before greetd; }
 start() {
-	ebegin "Heli käivitus taustal"
+	ebegin "Starting sound in the background"
 	setsid /usr/local/sbin/avicii-heli-start >> /var/log/avicii-heli.log 2>&1 < /dev/null &
 	eend 0
 }

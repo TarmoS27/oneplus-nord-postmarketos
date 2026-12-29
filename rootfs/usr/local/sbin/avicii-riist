@@ -1,16 +1,16 @@
 #!/usr/bin/python3
-# Avicii riistvara sild (root):
-#  1) vibramootor aw8697 (ainult /sys/class/leds/vibrator) -> uinput jõutagasiside-seade "avicii-vibra", mida feedbackd kasutab
-#  2) taskulamp: Phosh kirjutab led:torch_* heleduse, aga pm8150l vajab lisaks led:switch_2 (kanalid 1+2) sisselülitust
+# Avicii hardware bridge (root):
+#  1) vibration motor aw8697 (only /sys/class/leds/vibrator) -> uinput force-feedback device "avicii-vibra", used by feedbackd
+#  2) torch: Phosh writes the led:torch_* brightness, but pm8150l also needs led:switch_2 (channels 1+2) switched on
 import os, sys, struct, fcntl, select, time
 V = '/sys/class/leds/vibrator/'; L = '/sys/class/leds/led:'
-TORCH_MA = 250          # suurim mA kanali kohta (riistvara lubab taskulambile 500); välku (flash_*) ei kasutata kunagi
+TORCH_MA = 250          # maximum mA per channel (the hardware allows 500 for the torch); the flash (flash_*) is never used
 TORCH_MIN = 25
 def log(*a): print(time.strftime('%F %T'), *a, flush=True)
 def w(p, v):
     try:
         with open(p, 'w') as f: f.write(str(v))
-    except OSError as e: log('kirjutus ebaõnnestus', p, e)
+    except OSError as e: log('write failed', p, e)
 def r(p):
     try:
         with open(p) as f: return int(f.read().strip() or 0)
@@ -22,9 +22,9 @@ fcntl.ioctl(fd, 0x40045564, EV_SYN); fcntl.ioctl(fd, 0x40045564, EV_FF)
 for b in (FF_RUMBLE, FF_PERIODIC, FF_CONSTANT, FF_SINE, FF_SQUARE, FF_TRIANGLE, FF_GAIN): fcntl.ioctl(fd, 0x4004556b, b)
 fcntl.ioctl(fd, 0x405c5503, struct.pack('4H80sI', 0x19, 0x0aa1, 0x8697, 1, b'avicii-vibra', 16))
 fcntl.ioctl(fd, 0x5501)
-eff = {}            # efekti id -> kestus ms
-# NB: aw8697 "activate" kasutab RTP-lainekujusid, mis vajavad katkestust (GPIO 70), aga see ei tule -> jääb kinni.
-# "cont" = mootori pidev resonantsajam ilma failide ja katkestuseta; peatamise ajastan ise.
+eff = {}            # effect id -> duration ms
+# NB: aw8697 "activate" uses RTP waveforms that need an interrupt (GPIO 70), which never comes -> it hangs.
+# "cont" = continuous resonance drive without files or interrupts; this program times the stop.
 lopp_aeg = 0
 def vibra(ms):
     global lopp_aeg
@@ -32,30 +32,30 @@ def vibra(ms):
 def vaikne():
     global lopp_aeg
     if lopp_aeg: w(V + 'cont', 0); lopp_aeg = 0
-log('vibra-seade loodud')
+log('vibration device created')
 tuli = False; nahtud = {}
-# Alguses kõik kustu: alglaadimisel võib LED-idel olla juhuslik heledus
+# Start with everything off: after boot the LEDs may have a random brightness
 for n in ('switch_2', 'torch_0', 'torch_1', 'flash_0', 'flash_1'): w(L + n + '/brightness', 0)
 import subprocess
-# Taskulamp: Phosh saadab logind-ile SetBrightness("leds", "led:flash_0", väärtus). Kuulan seda süsteemisiinilt
-# (ainult lugemine). Välku ei süüdata: flash_* nullitakse ja põlema pannakse torch_0/1 piiratud vooluga.
+# Torch: Phosh sends logind SetBrightness("leds", "led:flash_0", value). This listens to it on the system bus
+# (read-only). The flash is not lit: flash_* is set to zero and torch_0/1 is lit with limited current.
 mon = subprocess.Popen(['dbus-monitor', '--system', "type='method_call',interface='org.freedesktop.login1.Session',member='SetBrightness'"], stdout=subprocess.PIPE)
 os.set_blocking(mon.stdout.fileno(), False)
 tuli = False; puhver = ''; kogu = []
 def lamp(soov, nimi='', v=0):
     global tuli
-    time.sleep(0.2)                       # lase logind-il oma kirjutus enne teha
+    time.sleep(0.2)                       # let logind do its own write first
     for n in ('flash_0', 'flash_1'): w(L + n + '/brightness', 0)
     if soov:
-        # Phoshi liugur: väärtus on protsent selle LED-i max_brightness-ist -> sama protsent minu piirist
+        # Phosh's slider: the value is a percentage of that LED's max_brightness -> same percentage of our limit
         m = r(L + nimi[4:] + '/max_brightness') or 1500
         ma = max(TORCH_MIN, min(TORCH_MA, round(v * TORCH_MA / m)))
         for n in ('torch_0', 'torch_1'): w(L + n + '/brightness', ma)
-        w(L + 'switch_2/brightness', 1)   # ka põledes: draiver uuendab siis voolu
+        w(L + 'switch_2/brightness', 1)   # also while lit: this makes the driver update the current
     else:
         w(L + 'switch_2/brightness', 0)
         for n in ('torch_0', 'torch_1'): w(L + n + '/brightness', 0)
-    log('taskulamp', ('põleb %d mA' % ma) if soov else 'kustus') if soov != tuli or soov else None; tuli = soov
+    log('torch', ('on, %d mA' % ma) if soov else 'off') if soov != tuli or soov else None; tuli = soov
 def siin():
     global puhver, kogu
     try: puhver += os.read(mon.stdout.fileno(), 4096).decode(errors='replace')

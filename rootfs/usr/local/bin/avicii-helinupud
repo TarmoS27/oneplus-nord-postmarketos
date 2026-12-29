@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-# Helitugevuse nupud: Phosh ei muuda helitugevust, sest meie kõlaril pole "porti" (Gvc assertion). Teen seda ise.
+# Volume keys: Phosh does not change the volume because our speaker has no "port" (Gvc assertion). So this does it.
 import glob, os, select, struct, subprocess, time
 from gi.repository import Gio, GLib
 SAMM = 5
@@ -22,7 +22,7 @@ def muuda(d):
     ikoon = 'audio-volume-muted-symbolic' if vaigis or v == 0 else 'audio-volume-%s-symbolic' % ('low' if v < 34 else 'medium' if v < 67 else 'high')
     try: bus.call_sync('org.gnome.Shell', '/org/gnome/Shell', 'org.gnome.Shell', 'ShowOSD', GLib.Variant('(a{sv})', ({'icon': GLib.Variant('s', ikoon), 'level': GLib.Variant('d', v / 100)},)), None, 0, 1000, None)
     except GLib.Error: pass
-print(time.strftime('%T'), 'nuppe:', len(fds), flush=True)
+print(time.strftime('%T'), 'keys:', len(fds), flush=True)
 while True:
     for f in select.select(fds, [], [])[0]:
         d = os.read(f, 24 * 8)

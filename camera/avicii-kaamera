@@ -1,11 +1,11 @@
 #!/bin/sh
-# avicii-kaamera taga|ees — menüüikooni käivitaja (kasutaja õigustes)
+# avicii-kaamera taga|ees — launcher for the menu icons (rear|front), runs as the user
 K=${1:-taga}
-notify-send -a Kaamera -i camera-photo -t 25000 "Pildistan ($K kaamera)" "Hoia telefoni paigal umbes 20 sekundit…"
+notify-send -a Camera -i camera-photo -t 25000 "Taking a photo" "Hold the phone still for about 20 seconds…"
 F=$(pkexec /usr/local/sbin/avicii-pildista "$K")
 if [ -n "$F" ] && [ -f "$F" ]; then
-  notify-send -a Kaamera -i camera-photo "Foto salvestatud" "Pildid → Camera: $(basename "$F")"
+  notify-send -a Camera -i camera-photo "Photo saved" "Pictures → Camera: $(basename "$F")"
   loupe "$F" >/dev/null 2>&1 &
 else
-  notify-send -a Kaamera -i dialog-error "Pildistamine ebaõnnestus" "Logi: /var/log/avicii-pildista.log"
+  notify-send -a Camera -i dialog-error "Photo failed" "Log: /var/log/avicii-pildista.log"
 fi

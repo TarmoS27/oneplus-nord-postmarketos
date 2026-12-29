@@ -1,6 +1,6 @@
 #!/bin/sh
-# Töölaud graafikakiibil (Zink + Turnip/KGSL). Käivitab phosh-pixman, kui see on lubatud.
-# $1 = proov: lõpetab ise 120 s pärast
+# Desktop on the GPU (Zink + Turnip/KGSL). Started by phosh-pixman when enabled.
+# $1 = proov (trial): ends by itself after 120 s
 export AVICII_REZIIM=$1 M=/opt/avicii-mesa AVICII_K=$HOME/.cache/avicii-gpu-pooleli
 [ -n "$XDG_RUNTIME_DIR" ] || export XDG_RUNTIME_DIR=$(mktemp -d /tmp/phosh-runtime.XXXXXX)
 export LD_PRELOAD=/usr/local/lib/libavicii-faccess.so GLYCIN_DISABLE_SANDBOX=i-know-the-risks

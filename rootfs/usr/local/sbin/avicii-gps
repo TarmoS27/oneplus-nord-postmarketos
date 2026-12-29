@@ -1,6 +1,6 @@
 #!/usr/bin/python3
-# OnePlus Nord GPS -> NMEA unix-sokkel geoclue'le. Modemi asukohateenus (QMI LOC) üle QRTR.
-# GPS töötab ainult siis, kui keegi (geoclue) on ühendatud — aku säästmiseks.
+# OnePlus Nord GPS -> NMEA unix socket for geoclue. The modem's location service (QMI LOC) over QRTR.
+# GPS only runs while someone (geoclue) is connected, to save power.
 import socket, struct, time, select, os, math
 SOCK = '/run/avicii-gps/nmea.sock'
 def log(*a): print(time.strftime('%F %T'), *a, flush=True)
@@ -30,7 +30,7 @@ def dm(v, lat):
 def nmea(t):
     lat = struct.unpack('<d', t[0x10])[0]; lon = struct.unpack('<d', t[0x11])[0]
     hdop = struct.unpack('<fff', t[0x24])[1] if 0x24 in t and len(t[0x24]) >= 12 else 1.0
-    if 0x12 in t:  # geoclue arvutab täpsuse HDOP-ist; teisendan tegeliku määramatuse sobivaks HDOP-iks (~5 m ühiku kohta)
+    if 0x12 in t:  # geoclue derives accuracy from HDOP; convert the real uncertainty to a matching HDOP (~5 m per unit)
         hdop = max(0.5, struct.unpack('<f', t[0x12])[0] / 5.0)
     alt = struct.unpack('<f', t[0x1B])[0] if 0x1B in t else 0.0
     nsat = t[0x2C][0] if 0x2C in t and t[0x2C] else 4
@@ -51,7 +51,7 @@ def main():
     def req(mid, body=b''):
         nonlocal txn; txn = txn % 60000 + 1
         q.sendto(struct.pack('<BHHH', 0, txn, mid, len(body)) + body, loc)
-    log('ootan ühendusi', SOCK)
+    log('waiting for connections', SOCK)
     while True:
         want = bool(clients)
         if want and not running:
@@ -59,10 +59,10 @@ def main():
             if loc:
                 req(0x0021, tlv(1, struct.pack('<Q', 1)))
                 req(0x0022, tlv(1, b'\x07') + tlv(0x10, struct.pack('<I', 1)) + tlv(0x13, struct.pack('<I', 1000)))
-                running = True; log('GPS sees, kliente', len(clients))
-            else: log('LOC teenust ei leitud'); time.sleep(5)
+                running = True; log('GPS on, clients', len(clients))
+            else: log('LOC service not found'); time.sleep(5)
         elif not want and running:
-            req(0x0023, tlv(1, b'\x07')); running = False; log('GPS väljas')
+            req(0x0023, tlv(1, b'\x07')); running = False; log('GPS off')
         r, _, _ = select.select([srv, q] + clients, [], [], 5)
         for x in r:
             if x is srv:
@@ -72,7 +72,7 @@ def main():
                 if len(d) < 7: continue
                 typ, mid, t = parse(d)
                 if mid == 0x0024 and t.get(1) == b'\0\0\0\0' and 0x10 in t:
-                    if time.time() - lastfix > 300: log('asukoht leitud')
+                    if time.time() - lastfix > 300: log('position found')
                     lastfix = time.time(); data = nmea(t)
                     for c in clients[:]:
                         try: c.sendall(data)

@@ -1,5 +1,5 @@
-// phoc (wlroots gles2) lõpetab kaadri glFlush-iga ja eeldab, et kuvar ootab GPU järel (implicit sync).
-// KGSL/zink seda ei tee -> kuvar võib lugeda poolikut kaadrit (taustapilt paistab läbi). glFlush -> glFinish.
+// phoc (wlroots gles2) ends a frame with glFlush and expects the display to wait for the GPU (implicit sync).
+// KGSL/zink does not do that -> the display may read an unfinished frame (wallpaper shines through). glFlush -> glFinish.
 #define _GNU_SOURCE
 #include <dlfcn.h>
 void glFlush(void) {

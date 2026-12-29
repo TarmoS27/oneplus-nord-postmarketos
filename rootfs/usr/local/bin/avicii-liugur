@@ -1,12 +1,12 @@
 #!/usr/bin/python3
-# Hääletu-lüliti (külgliugur): 1 (üleval) = helin, 2 (keskel) = vibra, 3 (all) = hääletu. Meedia heli ei muuda.
+# Alert slider: 1 (top) = ring, 2 (middle) = vibrate, 3 (bottom) = silent. Does not change media volume.
 import struct, subprocess, time
-P = {1: ('full', 'Helin sees'), 2: ('quiet', 'Ainult vibratsioon'), 3: ('silent', 'Hääletu')}
+P = {1: ('full', 'Ring'), 2: ('quiet', 'Vibrate only'), 3: ('silent', 'Silent')}
 def asend(): return int(open('/proc/tristatekey/tri_state').read())
 def sea(v, teata=True):
     if v not in P: return
     subprocess.run(['gsettings', 'set', 'org.sigxcpu.feedbackd', 'profile', P[v][0]])
-    if teata: subprocess.run(['notify-send', '-t', '1500', '-a', 'Liugur', P[v][1]])
+    if teata: subprocess.run(['notify-send', '-t', '1500', '-a', 'Alert slider', P[v][1]])
     print(time.strftime('%T'), P[v][0], flush=True)
 try: sea(asend(), False)
 except (OSError, ValueError): pass
@@ -17,7 +17,7 @@ except (OSError, ValueError): eel = 0
 with open('/dev/input/' + d, 'rb') as f:
     while True:
         t, c, v = struct.unpack_from('HHi', f.read(24), 16)
-        # sündmuse väärtus pole usaldusväärne (sisendkiht teeb 2/3-st kordusvajutuse); loe asend kernelist
+        # the event value is unreliable (the input layer turns 2/3 into key repeats); read the position from the kernel
         if t == 1 and c == 61 and v:
             time.sleep(0.15); a = asend()
             if a != eel: sea(a); eel = a

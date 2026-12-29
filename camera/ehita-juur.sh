@@ -1,5 +1,5 @@
 #!/bin/bash
-# Ehitab Androidi kaamerakeskkonna juurkausta: GSI süsteem + flattened APEX-id + telefoni vendor/odm. Ainult arvutis, ei puuduta telefoni.
+# Builds the Android root directory for the camera: GSI system + flattened APEXes + the phone's vendor/odm (expected in ../stock-fw). PC only, does not touch the phone.
 set -e
 cd "$(dirname "$0")"; R=$PWD/juur; rm -rf $R; mkdir -p $R
 IMG=system-vanilla.img; file $IMG | grep -q sparse && { simg2img $IMG system-raw.img; IMG=system-raw.img; }
@@ -11,9 +11,9 @@ for a in $R/system/apex/*.apex $R/system/apex/*.capex; do
   if [ -f $d/original_apex ]; then (cd $d && mkdir o && cd o && unzip -qo ../original_apex); P=$d/o/apex_payload.img; else P=$d/apex_payload.img; fi
   m=$(cd $(dirname $P) && unzip -p "$a" apex_manifest.json 2>/dev/null | python3 -c "import json,sys;print(json.load(sys.stdin)['name'])" 2>/dev/null || true)
   [ -n "$m" ] || m=$(strings $(dirname $P)/apex_manifest.pb 2>/dev/null | grep -m1 -E "^com\.android" || echo $n)
-  mkdir -p $R/apex/$m; debugfs -R "rdump / $R/apex/$m" $P >/dev/null 2>&1 || echo "APEX viga $n"
+  mkdir -p $R/apex/$m; debugfs -R "rdump / $R/apex/$m" $P >/dev/null 2>&1 || echo "APEX error $n"
 done
-# apex kaustad on rdump'iga 'lost+found' + sisu; nimetan ümber versioonita nimed
+# list the unpacked APEX directories
 ls $R/apex
 rm -rf A
 cp -a ../stock-fw/vendor $R/vendor_; rm -rf $R/vendor; mv $R/vendor_ $R/vendor 2>/dev/null || true

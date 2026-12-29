@@ -1,4 +1,4 @@
-# avicii: käsitsi linkeri nimeruumid (linkerconfig ei tööta ilma init/apexd-ta). vendor: VNDK v30 + LLNDK süsteemist.
+# avicii: hand-written linker namespaces (linkerconfig does not work without init/apexd). vendor: VNDK v30 + LLNDK from system.
 dir.vendor = /vendor/bin/
 dir.vendor = /odm/bin/
 dir.system = /system/bin/
@@ -11,7 +11,7 @@ namespace.default.search.paths = /system/${LIB}:/system/system_ext/${LIB}:/apex/
 [vendor]
 additional.namespaces = system
 namespace.default.isolated = false
-# libvndksupport otsib eksporditud nimeruumi (sphal/vendor/default) -> ekspordi vendori default, et HAL-id laaditaks samasse ruumi
+# libvndksupport looks for an exported namespace (sphal/vendor/default) -> export vendor's default so HALs load into the same one
 namespace.default.visible = true
 namespace.default.search.paths = /odm/${LIB}:/vendor/${LIB}:/vendor/${LIB}/hw:/vendor/${LIB}/egl:/apex/com.android.vndk.v30/${LIB}
 namespace.default.links = system

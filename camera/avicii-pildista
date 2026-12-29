@@ -1,11 +1,11 @@
 #!/bin/sh
-# avicii-pildista taga|ees — teeb ühe foto Androidi kaamera-HAL-iga (chroot /var/lib/avicii-android/juur)
-# ja salvestab /home/@USER@/Pictures/Camera/. Väljastab salvestatud faili tee. Logi: /var/log/avicii-pildista.log
-# Ei ühenda persist-i ega kirjuta partitsioone.
+# avicii-pildista taga|ees — (rear|front) takes one photo with Android's camera HAL (chroot /var/lib/avicii-android/juur)
+# and saves it in /home/@USER@/Pictures/Camera/. Prints the path of the saved file. Log: /var/log/avicii-pildista.log
+# Does not mount persist and writes no partitions.
 set -u
-case "${1:-}" in taga) K=0;; ees) K=1;; *) echo "kasutus: avicii-pildista taga|ees" >&2; exit 2;; esac
+case "${1:-}" in taga) K=0;; ees) K=1;; *) echo "usage: avicii-pildista taga|ees (rear|front)" >&2; exit 2;; esac
 J=/var/lib/avicii-android/juur; U=@USER@; D=/home/$U/Pictures/Camera
-exec 9>/run/avicii-pildista.lock; flock -n 9 || { echo "juba pildistab" >&2; exit 3; }
+exec 9>/run/avicii-pildista.lock; flock -n 9 || { echo "already taking a photo" >&2; exit 3; }
 exec 3>&1 >>/var/log/avicii-pildista.log 2>&1
 echo "=== $(date '+%F %T') $1"
 PIDS=""
@@ -36,4 +36,4 @@ if [ -s $J/data/avicii-foto/uus.png ]; then
   mv $J/data/avicii-foto/uus.png $D/$N; chown $U:$U $D/$N; chmod 644 $D/$N
   echo "OK $D/$N"; echo "$D/$N" >&3; exit 0
 fi
-echo "EBAÕNNESTUS"; exit 1
+echo "FAILED"; exit 1

@@ -1,49 +1,49 @@
 #!/bin/sh
-# Wi-Fi käivitus: IPA -> CNSS (FW_READY) -> WLAN ON. Tõendatud 21.12.2026. Partitsioone ei kirjuta.
+# Wi-Fi start: IPA -> CNSS (FW_READY) -> WLAN ON. Writes no partitions.
 L=/usr/local/lib/avicii-wifi
 G=/var/lib/avicii-wifi/pooleli
 P=/run/avicii-persist
 say() { echo "$(date '+%F %T') $*"; }
 clean() { mountpoint -q $P && umount $P; rm -f $G; sync; }
-stop() { say "PEATUS: $*"; clean; exit 1; }
+stop() { say "STOPPED: $*"; clean; exit 1; }
 sub() { for d in /sys/bus/msm_subsys/devices/subsys*; do [ "$(cat $d/name)" = "$1" ] && cat $d/state; done; }
 fw_ready() { awk '$1=="FW_READY"{print $3}' /sys/kernel/debug/icnss/stats; }
 svc() { qrtr-lookup 2>/dev/null | awk -v s="$1" '$1==s{f=1} END{exit !f}'; }
 
-[ -e /sys/class/net/wlan0 ] && { say "wlan0 on juba olemas"; exit 0; }
-[ -e $G ] && { say "BLOKEERITUD: eelmine käivitus jäi pooleli. Lubamiseks: rm $G"; exit 1; }
+[ -e /sys/class/net/wlan0 ] && { say "wlan0 already exists"; exit 0; }
+[ -e $G ] && { say "BLOCKED: the previous start did not finish. To allow it again: rm $G"; exit 1; }
 i=0
 until [ "$(sub modem)" = ONLINE ] && svc 69 && svc 49; do
-    i=$((i+1)); [ $i -gt 90 ] && { say "PEATUS: modem või WLAN teenus pole valmis"; exit 1; }
+    i=$((i+1)); [ $i -gt 90 ] && { say "STOPPED: the modem or WLAN service is not ready"; exit 1; }
     sleep 1
 done
 sleep 5
 mkdir -p $P /var/lib/avicii-wifi
-mount -t ext4 -o ro,noload /dev/disk/by-partlabel/persist $P || { say "PEATUS: persist"; exit 1; }
+mount -t ext4 -o ro,noload /dev/disk/by-partlabel/persist $P || { say "STOPPED: persist"; exit 1; }
 [ "$(sha256sum < $P/regdb.bin | cut -c1-64)" = 3f75914a716404a4398671a4670c137cee36919c204df213073970cbabb21ca0 ] || stop "regdb.bin"
 [ "$(sha256sum < $P/bdwlanu.bin | cut -c1-64)" = c2717ec42267467c788fec85177886ccc240de92ac72e02f91e0fbccc3adca82 ] || stop "bdwlanu.bin"
 
 date > $G; sync
 if [ "$(sub ipa_fws)" != ONLINE ]; then
-    say "laen IPA"
+    say "loading IPA"
     echo 1 > /dev/ipa
     i=0
     until dmesg | grep -q 'QMI_IPA_INIT_MODEM_DRIVER_REQ_V01 response received'; do
-        i=$((i+1)); [ $i -gt 70 ] && stop "IPA: modem ei vastanud"
+        i=$((i+1)); [ $i -gt 70 ] && stop "IPA: the modem did not answer"
         sleep 1
     done
     sleep 3
 fi
-[ "$(sub ipa_fws)" = ONLINE ] && [ -d /sys/class/net/rmnet_ipa0 ] || stop "IPA pole ONLINE"
+[ "$(sub ipa_fws)" = ONLINE ] && [ -d /sys/class/net/rmnet_ipa0 ] || stop "IPA is not ONLINE"
 if [ "$(fw_ready)" != 1 ]; then
     say "CNSS"
     HOME=$L timeout 100 python3 -u $L/avicii-cnss-live.py || stop "CNSS"
     sleep 2
 fi
-[ "$(fw_ready)" = 1 ] || stop "FW_READY puudub"
+[ "$(fw_ready)" = 1 ] || stop "no FW_READY"
 say "WLAN ON"
 timeout 45 sh -c "printf 'ON\n' > /dev/wlan"
-i=0; until [ -e /sys/class/net/wlan0 ]; do i=$((i+1)); [ $i -gt 20 ] && stop "wlan0 ei tekkinud"; sleep 1; done
+i=0; until [ -e /sys/class/net/wlan0 ]; do i=$((i+1)); [ $i -gt 20 ] && stop "wlan0 did not appear"; sleep 1; done
 sleep 5
 clean
-say "WIFI VALMIS"
+say "WIFI READY"

@@ -1,30 +1,30 @@
 #!/bin/sh
-# Ohutu süsteemiuuendus OnePlus Nordile: varukoopia -> eelvaade -> kinnitus -> uuendus -> kontroll.
-# Käivita: sudo avicii-uuenda
-[ "$(id -u)" = 0 ] || { echo "Käivita nii: sudo avicii-uuenda"; exit 1; }
+# Safe system update for the OnePlus Nord: backup -> preview -> confirmation -> update -> check.
+# Run: sudo /usr/local/sbin/avicii-uuenda
+[ "$(id -u)" = 0 ] || { echo "Run it like this: sudo /usr/local/sbin/avicii-uuenda"; exit 1; }
 V=/var/lib/avicii-varu; mkdir -p $V; chmod 700 $V; T=$(date +%Y%m%d-%H%M)
-echo "1/4 Varukoopia..."
+echo "1/4 Backup..."
 cd / && tar czf $V/varu-$T.tgz $(for x in etc/init.d etc/runlevels etc/udev/rules.d etc/polkit-1/rules.d etc/geoclue/conf.d etc/apk/world etc/apk/protected_paths.d \
   etc/avicii-phoc.ini etc/phrog etc/conf.d etc/rc.conf etc/group etc/fstab etc/hosts etc/libinput \
-  usr/share/wayland-sessions usr/local opt/avicii-mesa var/lib/avicii-andurid home/@USER@/.config/pulse home/@USER@/.config/avicii-gpu; do [ -e "$x" ] && echo "$x"; done) || echo "!! varukoopia viga"
+  usr/share/wayland-sessions usr/local opt/avicii-mesa var/lib/avicii-andurid home/@USER@/.config/pulse home/@USER@/.config/avicii-gpu; do [ -e "$x" ] && echo "$x"; done) || echo "!! backup error"
 apk info -v | sort > $V/paketid-$T.txt
 ls -t $V/varu-*.tgz | tail -n +4 | xargs -r rm -f; ls -t $V/paketid-*.txt | tail -n +6 | xargs -r rm -f
 echo "   $V/varu-$T.tgz ($(du -h $V/varu-$T.tgz | cut -f1))"
-echo "2/4 Uuenduste nimekiri..."
-apk update -q || { echo "Internetti pole? Katkestan."; exit 1; }
+echo "2/4 List of updates..."
+apk update -q || { echo "No internet? Stopping."; exit 1; }
 L=$(apk upgrade -s 2>/dev/null | grep -E "Upgrading|Installing|Purging|Replacing")
-[ -n "$L" ] || { echo "Uuendusi pole."; exit 0; }
-echo "$L" | sed 's/^ *([0-9]*\/[0-9]*) /   /' | head -60; echo "   kokku: $(echo "$L" | wc -l)"
+[ -n "$L" ] || { echo "No updates."; exit 0; }
+echo "$L" | sed 's/^ *([0-9]*\/[0-9]*) /   /' | head -60; echo "   total: $(echo "$L" | wc -l)"
 R=$(echo "$L" | grep -oE "(Upgrading|Installing|Purging|Replacing) [^ ]+" | awk '{print $2}' | grep -E "^(phosh|phoc|wlroots|mesa|libdisplay-info|libdrm|vulkan|linux-|device-oneplus|postmarketos-base|pulseaudio|pipewire|wireplumber|iio-sensor-proxy|libssc|geoclue|polkit|openrc|feedbackd|greetd|phrog|elogind|seatd|libqmi|qmi-utils|hexagonrpcd|musl|python3|bluez|networkmanager|wpa_supplicant|udev|eudev)" | tr '\n' ' ')
-[ -n "$R" ] && echo "   TÄHELEPANU, puudutab meie parandusi: $R"
-printf "3/4 Kas uuendan? Kirjuta JAH: "; read a; [ "$a" = JAH ] || { echo "Katkestatud, midagi ei muudetud."; exit 0; }
-apk upgrade || echo "!! apk andis vea"
-echo "4/4 Kontroll..."
+[ -n "$R" ] && echo "   NOTE, this touches our fixes: $R"
+printf "3/4 Update? Type YES: "; read a; [ "$a" = YES ] || { echo "Cancelled, nothing was changed."; exit 0; }
+apk upgrade || echo "!! apk reported an error"
+echo "4/4 Check..."
 P=0
 for f in /opt/avicii-mesa/lib/libvulkan_freedreno.so /opt/avicii-mesa/lib/libgallium-*.so /usr/local/sbin/hexagonrpcd-avicii /usr/local/lib/avicii-bt/avicii-bt; do
-  [ -e "$f" ] && ldd "$f" 2>&1 | grep -q "not found" && { echo "   !! $f: puuduv teek: $(ldd $f 2>&1 | grep 'not found' | awk '{print $1}' | tr '\n' ' ')"; P=1; }
+  [ -e "$f" ] && ldd "$f" 2>&1 | grep -q "not found" && { echo "   !! $f: missing library: $(ldd $f 2>&1 | grep 'not found' | awk '{print $1}' | tr '\n' ' ')"; P=1; }
 done
-grep -q phosh-pixman /usr/share/wayland-sessions/phosh.desktop || { echo "   !! seansifail muutus"; P=1; }
+grep -q phosh-pixman /usr/share/wayland-sessions/phosh.desktop || { echo "   !! the session file changed"; P=1; }
 N=$(find /etc /usr/share/wayland-sessions -name "*.apk-new" -newer $V/varu-$T.tgz 2>/dev/null)
-[ -n "$N" ] && echo "   Uued vaikeseaded (meie omad jäid alles): $N"
-[ $P = 0 ] && echo "   Kõik korras. Taaskäivita telefon." || echo "   Ära taaskäivita enne, kui see on parandatud. Taastamine: tar xzf $V/varu-$T.tgz -C /"
+[ -n "$N" ] && echo "   New default settings (ours were kept): $N"
+[ $P = 0 ] && echo "   All good. Restart the phone." || echo "   Do not restart before this is fixed. Restore with: tar xzf $V/varu-$T.tgz -C /"

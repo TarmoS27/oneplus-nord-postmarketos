@@ -1,5 +1,5 @@
 #!/sbin/openrc-run
-description="OnePlus Nord GPS (NMEA geoclue'le)"
+description="OnePlus Nord GPS (NMEA for geoclue)"
 supervisor=supervise-daemon
 command=/usr/local/sbin/avicii-gps-run
 command_user=nobody:nobody

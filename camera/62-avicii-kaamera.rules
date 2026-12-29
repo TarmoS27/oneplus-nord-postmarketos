@@ -1,4 +1,4 @@
-// avicii: menüüikoonid "Foto (taga/ees)" tohivad ilma paroolita käivitada AINULT /usr/local/sbin/avicii-pildista
+// avicii: the menu icons "Photo (rear/front)" may run ONLY this program without a password: /usr/local/sbin/avicii-pildista
 polkit.addRule(function(action, subject) {
   if (action.id == "org.freedesktop.policykit.exec" &&
       action.lookup("program") == "/usr/local/sbin/avicii-pildista" &&

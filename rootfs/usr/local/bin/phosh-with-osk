@@ -1,5 +1,5 @@
 #!/bin/sh
-# Käivitab Phoshi ja ekraaniklaviatuuri; $$ on pärast exec-i phosh ise.
+# Starts Phosh and the on-screen keyboard; after exec, $$ is phosh itself.
 (
     sleep 3; n=0
     while kill -0 $$ 2>/dev/null && [ $n -lt 5 ]; do

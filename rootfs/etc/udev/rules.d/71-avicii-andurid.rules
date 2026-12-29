@@ -1,6 +1,6 @@
-# Turvaline FastRPC sõlm andurite failiabile (kasutaja fastrpc). NB: allavoolu kernelis on alamsüsteem "fastrpc", mitte "misc".
+# Secure FastRPC node for the sensor file server (user fastrpc). NB: in the downstream kernel the subsystem is "fastrpc", not "misc".
 SUBSYSTEM=="fastrpc", KERNEL=="adsprpc-smd-secure", GROUP="fastrpc", MODE="0660"
-# iio-sensor-proxy otsib SSC andureid ainult misc-seadmetelt (fastrpc-adsp), mida siin pole.
-# Märgin ühe kasutamata misc-seadme (msm_alac); iio-sensor-proxy ise seadet ei ava, andmed tulevad libssc kaudu.
-# Kiirendusandur on paigaldatud 180° pööratult (püsti hoides näitas "bottom-up") -> pööramismaatriks.
+# iio-sensor-proxy looks for SSC sensors only on misc devices (fastrpc-adsp), which do not exist here.
+# So one unused misc device (msm_alac) is tagged; iio-sensor-proxy does not open it, the data comes through libssc.
+# The accelerometer is mounted rotated by 180° (upright was reported as "bottom-up") -> mount matrix.
 SUBSYSTEM=="misc", KERNEL=="msm_alac", ENV{IIO_SENSOR_PROXY_TYPE}+="ssc-accel ssc-proximity ssc-light ssc-compass", ENV{ACCEL_MOUNT_MATRIX}="-1, 0, 0; 0, -1, 0; 0, 0, 1"

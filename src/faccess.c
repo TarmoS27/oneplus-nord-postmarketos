@@ -1,5 +1,5 @@
-/* Kernel 4.19-l pole faccessat2 süsteemikutset: musl tagastab AT_SYMLINK_NOFOLLOW
- * lipuga EINVAL ja GLib arvab, et faili pole. Siin sama kontroll fstatat kaudu. */
+/* Kernel 4.19 has no faccessat2 system call: with AT_SYMLINK_NOFOLLOW musl returns
+ * EINVAL and GLib thinks the file does not exist. This does the same check with fstatat. */
 #define _GNU_SOURCE
 #include <errno.h>
 #include <fcntl.h>

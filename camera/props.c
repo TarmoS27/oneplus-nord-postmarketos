@@ -1,5 +1,5 @@
-/* avicii: Androidi property-süsteemi asendus ilma init'ita. Kõik protsessid loevad/kirjutavad ühte faili
- * (rida "võti=väärtus", hilisem rida kehtib). Laaditakse LD_PRELOAD-iga bioniku __system_property_* asemele. */
+/* avicii: replacement for Android's property system without init. All processes read and write one file
+ * (lines "key=value", the last one counts). Loaded with LD_PRELOAD in place of bionic's __system_property_*. */
 typedef unsigned long size_t; typedef long ssize_t; typedef long off_t;
 struct timespec { long tv_sec; long tv_nsec; };
 extern int open(const char*, int, ...); extern ssize_t read(int, void*, size_t); extern ssize_t write(int, const void*, size_t);
@@ -27,7 +27,7 @@ static void reload(void) {
   lseek(fd, 0, 0); long n = 0, r;
   while (n < (long)sizeof buf - 1 && (r = read(fd, buf + n, sizeof buf - 1 - n)) > 0) n += r;
   close(fd); buf[n] = 0;
-  for (int i = 0; i < NE; i++) E[i].serial = 0;   /* serial = mitu korda võti failis esineb (*2, paaris = stabiilne) */
+  for (int i = 0; i < NE; i++) E[i].serial = 0;   /* serial = how often the key occurs in the file (*2, even = stable) */
   char *s = buf;
   while (*s) {
     char *e = s; while (*e && *e != '\n') e++;
@@ -71,5 +71,5 @@ _Bool __system_property_wait(const prop_info *pi, unsigned old, unsigned *newp, 
   }
 }
 unsigned __system_property_wait_any(unsigned old) { unsigned n = old; __system_property_wait(0, old, &n, 0); return n; }
-/* SELinux: kernelis pole Androidi poliitikat ("Unknown class service_manager") -> luba kõik (kernel on niikuinii permissive). */
+/* SELinux: the kernel has no Android policy ("Unknown class service_manager") -> allow everything (the kernel is permissive anyway). */
 int selinux_check_access(const char *s, const char *t, const char *c, const char *p, void *a) { return 0; }

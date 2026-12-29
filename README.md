@@ -4,8 +4,6 @@ Phosh on the first OnePlus Nord (AC2003, codename `avicii`, Snapdragon 765G), us
 This repository holds the services, patches and notes that turn a booting system into one with working Wi-Fi, sound,
 Bluetooth, GPU desktop, sensors and more.
 
-*Eesti keeles: vaata [lühikokkuvõtet allpool](#eesti-keeles).*
-
 > **Status: experimental.** Everything here was developed on one single phone. The programs and the installer have been
 > tested as described in [docs/INSTALL.md](docs/INSTALL.md), but nobody has yet repeated the whole installation on a second,
 > clean phone. You can lose your data or end up with a phone that does not boot. Make backups first.
@@ -64,18 +62,3 @@ patches GPL-2.0, `hexagonrpc.patch` GPL-3.0, `pd-mapper.patch` and `tqftpserv.pa
 
 Most of the work was done with the help of AI coding assistants, tested on the real phone by its owner.
 This is not an official postmarketOS or OnePlus project.
-
-## Eesti keeles
-
-Siin on kõik, mis on vajalik, et OnePlus Nordis (AC2003) töötaks Androidi asemel Linux ehk postmarketOS koos Phoshi
-töölauaga.
-
-- **Töötab:** ekraan 90 Hz, puude, klaviatuur, Wi-Fi, Bluetooth, kõlar, mikrofon, andurid, vibratsioon, taskulamp,
-  helinupud ja hääletu-lüliti.
-- **Osaliselt:** asukoht (Wi-Fi järgi töötab, GPS ei ole veel asukohta leidnud) ja kaamera (ainult üksikud fotod).
-- **Proovimata:** kõned, SMS, mobiilne internet ja juhtmega kõrvaklapid.
-- **Ei tööta:** NFC ja sõrmejäljelugeja. Unerežiim on teadlikult välja jäetud.
-
-Tegu on katseprojektiga, mida on proovitud ainult ühes telefonis. Paigaldamine võib telefoni andmed kustutada või jätta
-telefoni käivitumata, seega tee enne varukoopia. Püsivara ja kalibratsioonifaile siin ei ole: need tuleb võtta omaenda
-telefonist. Juhend on inglise keeles failis [docs/INSTALL.md](docs/INSTALL.md).

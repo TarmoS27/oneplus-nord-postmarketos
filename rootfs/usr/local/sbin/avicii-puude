@@ -1,12 +1,12 @@
 #!/usr/bin/python3
-# Kui ekraan süttib, teatab puuteekraani draiverile (Androidis teeb seda ekraaniteenus). Kirjutab ainult notify_panel_blank=1.
+# When the screen turns on, tells the touch driver (on Android the display service does this). Only writes notify_panel_blank=1.
 import time
 D = "/sys/class/drm/card0-DSI-1/dpms"; N = "/sys/kernel/oplus_display/notify_panel_blank"
 def on():
     with open(D) as f: return f.read().strip() == "On"
 def teata():
     with open(N, "w") as f: f.write("1")
-    print(time.strftime("%F %T"), "puude äratatud", flush=True)
+    print(time.strftime("%F %T"), "touch woken", flush=True)
 v = on()
 if v: teata()
 while True:

@@ -1,6 +1,6 @@
 #!/usr/bin/python3
-# Väike org.gnome.SessionManager: Phoshi Restart/Power Off/Log Out vajab seda, aga gnome-session siin ei tööta.
-# Kinnitust küsib Phoshi enda aken; toimingu teeb logind.
+# Small org.gnome.SessionManager: Phosh's Restart/Power Off/Log Out need it, but gnome-session does not work here.
+# Phosh's own dialog asks for confirmation; logind does the action.
 import os, signal, subprocess, sys
 from gi.repository import Gio, GLib
 XML = """<node><interface name='org.gnome.SessionManager'>
@@ -24,7 +24,7 @@ def log(*a): print(*a, flush=True)
 def logind(m):
     log("logind", m)
     try: Gio.bus_get_sync(Gio.BusType.SYSTEM, None).call_sync("org.freedesktop.login1", "/org/freedesktop/login1", "org.freedesktop.login1.Manager", m, GLib.Variant("(b)", (False,)), None, 0, 10000, None)
-    except GLib.Error as e: log("viga:", e.message)
+    except GLib.Error as e: log("error:", e.message)
 def tee(t):
     if t == 2: logind("Reboot")
     elif t == 1: logind("PowerOff")
@@ -32,8 +32,8 @@ def tee(t):
         for p in subprocess.run(["pidof", "phosh"], capture_output=True, text=True).stdout.split(): os.kill(int(p), signal.SIGTERM)
 def kysi(t):
     def done(b, r):
-        try: b.call_finish(r); log("kinnitusaken avatud", t)
-        except GLib.Error as e: log("kinnitusakent ei saanud avada:", e.message)
+        try: b.call_finish(r); log("confirmation dialog open", t)
+        except GLib.Error as e: log("could not open the confirmation dialog:", e.message)
     bus.call(*DLG, "Open", GLib.Variant("(uuuao)", (t, 0, 60, [])), None, 0, 5000, None, done)
 def kutse(c, snd, path, iface, m, a, inv):
     r = None
@@ -56,5 +56,5 @@ bus.register_object("/org/gnome/SessionManager", Gio.DBusNodeInfo.new_for_xml(XM
 for s, t in (("ConfirmedReboot", 2), ("ConfirmedShutdown", 1), ("ConfirmedLogout", 0)):
     bus.signal_subscribe(DLG[0], DLG[2], s, DLG[1], None, 0, lambda *a, t=t: tee(t))
 L = GLib.MainLoop()
-Gio.bus_own_name_on_connection(bus, "org.gnome.SessionManager", 0, lambda *a: log("töötab"), lambda *a: (log("nimi on juba võetud"), L.quit()))
+Gio.bus_own_name_on_connection(bus, "org.gnome.SessionManager", 0, lambda *a: log("running"), lambda *a: (log("name is already taken"), L.quit()))
 L.run()

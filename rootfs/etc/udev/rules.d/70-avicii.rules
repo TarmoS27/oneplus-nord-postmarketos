@@ -1,6 +1,6 @@
-# feedbackd kasutab avicii-riist loodud vibra-seadet; hääletu-lüliti loetav sessioonile (rühm feedbackd)
+# feedbackd uses the vibration device made by avicii-riist; alert slider readable for the session (group feedbackd)
 SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="avicii-vibra", TAG+="uaccess", ENV{FEEDBACKD_TYPE}="vibra", GROUP="feedbackd", MODE="0660"
 SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="oplus,tri-state-key", GROUP="feedbackd", MODE="0640"
-# helitugevuse nupud loetavaks sessioonile (avicii-helinupud)
+# volume keys readable for the session (avicii-helinupud)
 SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="gpio-keys", GROUP="feedbackd", MODE="0640"
 SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="qpnp_pon", GROUP="feedbackd", MODE="0640"

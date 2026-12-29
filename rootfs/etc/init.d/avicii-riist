@@ -1,5 +1,5 @@
 #!/sbin/openrc-run
-description="OnePlus Nord vibratsioon ja taskulamp"
+description="OnePlus Nord vibration and torch"
 command=/usr/local/sbin/avicii-riist
 command_background=yes
 pidfile=/run/avicii-riist.pid

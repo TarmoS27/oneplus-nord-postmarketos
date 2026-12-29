@@ -21,7 +21,7 @@ The service `avicii-tqftp` mounts `modem_b` read-only at `/vendor/firmware_mnt`.
 ## Wi-Fi calibration
 
 `avicii-wifi-start` reads `regdb.bin` and `bdwlanu.bin` from your `persist` partition and stops if their SHA-256 sums differ from
-the ones on our phone. That is on purpose. If the log says `PEATUS: regdb.bin` or `PEATUS: bdwlanu.bin`, make sure the files are
+the ones on our phone. That is on purpose. If the log says `STOPPED: regdb.bin` or `STOPPED: bdwlanu.bin`, make sure the files are
 your phone's own originals, then put their sums into `/usr/local/sbin/avicii-wifi-start`.
 
 ## Sensors

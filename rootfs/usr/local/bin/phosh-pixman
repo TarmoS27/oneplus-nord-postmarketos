@@ -1,5 +1,5 @@
 #!/bin/sh
-# avicii: graafikakiip. ~/.config/avicii-gpu-proov = üks proov; ~/.config/avicii-gpu = alati, kui eelmine käivitus õnnestus
+# avicii: GPU. ~/.config/avicii-gpu-proov = one trial; ~/.config/avicii-gpu = always, if the previous start succeeded
 if [ -e "$HOME/.config/avicii-gpu-proov" ]; then rm -f "$HOME/.config/avicii-gpu-proov"; exec /usr/local/bin/phosh-gpu proov; fi
 if [ -e "$HOME/.config/avicii-gpu" ] && [ ! -e "$HOME/.cache/avicii-gpu-pooleli" ]; then exec /usr/local/bin/phosh-gpu alati; fi
 export LD_PRELOAD=/usr/local/lib/libavicii-faccess.so

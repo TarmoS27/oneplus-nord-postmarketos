@@ -1,6 +1,6 @@
 #!/sbin/openrc-run
-# Tulemüür iptables-legacy'ga (selle kerneli nftables puudub). Sissetulev: SSH ainult USB-st ja kohtvõrgust, mitte internetist.
-description="OnePlus Nord tulemüür"
+# Firewall with iptables-legacy (this kernel has no nftables). Incoming: SSH only from USB and the local network, not from the internet.
+description="OnePlus Nord firewall"
 depend() { before net; after modules; }
-start() { ebegin "Tulemüür sisse"; /usr/local/sbin/avicii-tulemyyr sisse; eend $?; }
-stop() { ebegin "Tulemüür maha"; /usr/local/sbin/avicii-tulemyyr maha; eend $?; }
+start() { ebegin "Firewall on"; /usr/local/sbin/avicii-tulemyyr sisse; eend $?; }
+stop() { ebegin "Firewall off"; /usr/local/sbin/avicii-tulemyyr maha; eend $?; }

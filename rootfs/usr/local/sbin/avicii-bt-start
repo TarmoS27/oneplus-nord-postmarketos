@@ -1,32 +1,32 @@
 #!/bin/sh
-# Bluetoothi käivitus. Kernelil ilma /dev/vhci toeta ei tee midagi. Partitsioone ei kirjuta, persist ainult lugemiseks.
+# Bluetooth start. Does nothing on a kernel without /dev/vhci. Writes no partitions, persist is read-only.
 D=/usr/local/lib/avicii-bt; G=/var/lib/avicii-bt/pooleli; P=/run/avicii-bt-persist; A=/run/avicii-bt-aadress
 say() { echo "$(date '+%F %T') $*"; }
-[ -e /dev/vhci ] || { say "kernel ilma Bluetoothi sillata, ei käivita"; exit 0; }
+[ -e /dev/vhci ] || { say "kernel without Bluetooth bridge support, not starting"; exit 0; }
 mkdir -p /var/lib/avicii-bt $P
-[ -e $G ] && { say "BLOKEERITUD: eelmine käivitus jäi pooleli. Lubamiseks: rm $G"; exit 1; }
-i=0; until [ -e /sys/class/net/wlan0 ]; do i=$((i+1)); [ $i -gt 120 ] && { say "Wi-Fi puudub, jätkan"; break; }; sleep 1; done
+[ -e $G ] && { say "BLOCKED: the previous start did not finish. To allow it again: rm $G"; exit 1; }
+i=0; until [ -e /sys/class/net/wlan0 ]; do i=$((i+1)); [ $i -gt 120 ] && { say "no Wi-Fi, continuing"; break; }; sleep 1; done
 rm -f $A
 if mount -t ext4 -o ro,noload /dev/disk/by-partlabel/persist $P; then
     for f in $P/bluetooth/.bt_nv.bin $P/.bt_nv.bin; do
         [ "$(wc -c < $f 2>/dev/null || echo 0)" -ge 9 ] && { ( umask 077; tail -c +4 $f | head -c 6 > $A ); break; }
     done
-    echo "persist, võimalikud failid (ainult nimed): $(cd $P && find . -iname '*bt*' -o -iname '*bluetooth*' -o -iname '*nv*.bin' | head -20 | tr '\n' ' ')"
+    echo "persist, possible files (names only): $(cd $P && find . -iname '*bt*' -o -iname '*bluetooth*' -o -iname '*nv*.bin' | head -20 | tr '\n' ' ')"
     umount $P
 fi
-[ -s $A ] && [ "$(tr -d '\000\377' < $A | wc -c)" -ge 3 ] && say "tehase aadress leitud" || { rm -f $A; say "tehase aadressi ei leitud, kasutan vaikimisi"; }
+[ -s $A ] && [ "$(tr -d '\000\377' < $A | wc -c)" -ge 3 ] && say "factory address found" || { rm -f $A; say "factory address not found, using the default"; }
 sw() { for r in /sys/class/rfkill/*; do [ "$(cat $r/name 2>/dev/null)" = bt_power ] && cat $r/soft; done; }
-# Kasutaja viimane valik (OpenRC rfkill salvestab): kui polnud välja lülitatud, lülita sisse
+# The user's last choice (saved by OpenRC rfkill): switch on unless it was switched off
 [ "$(cat /var/lib/rfkill/bluetooth 2>/dev/null)" = block ] || rfkill unblock bluetooth
 while :; do
     while [ "$(sw)" = 1 ]; do sleep 2; done
     date > $G; sync
-    # Kaitse on ainult kernelikrahhi vastu: kui süsteem 60 s pärast elab, on kõik korras
+    # The lock only guards against kernel crashes: if the system is alive after 60 s, all is well
     ( sleep 60; rm -f $G; sync ) &
     $D/avicii-bt $D $A; r=$?; rm -f $G
-    say "sild lõpetas: $r"
+    say "bridge ended: $r"
     [ $r = 3 ] && { k=0; continue; }
-    # juhuslik käivitusviga (nt vigane pakett): kuni 3 korda uuesti
+    # random start error (e.g. bad packet): retry up to 3 times
     [ $r = 1 ] && [ ${k:=0} -lt 3 ] && { k=$((k+1)); sleep 3; continue; }
     exit $r
 done

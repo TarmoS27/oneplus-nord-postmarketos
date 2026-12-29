@@ -17,4 +17,4 @@ sisse() {
   for n in fe80::/10 fd00::/8; do $I6 -A INPUT -p tcp --dport 22 -s $n -j ACCEPT; done
   for I in $I4 $I6; do $I -P INPUT DROP; $I -P FORWARD DROP; done
 }
-case "$1" in sisse) sisse;; maha) maha;; *) echo "kasutus: $0 sisse|maha"; exit 1;; esac
+case "$1" in sisse) sisse;; maha) maha;; *) echo "usage: $0 sisse|maha (on|off)"; exit 1;; esac
