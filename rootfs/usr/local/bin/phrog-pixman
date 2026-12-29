@@ -1,0 +1,12 @@
+#!/bin/sh
+export LD_PRELOAD=/usr/local/lib/libavicii-faccess.so
+export GLYCIN_DISABLE_SANDBOX=i-know-the-risks
+if [ -z "$XDG_RUNTIME_DIR" ]; then
+    export XDG_RUNTIME_DIR=$(mktemp -d /tmp/phrog-runtime.XXXXXX)
+fi
+export LIBSEAT_BACKEND=seatd
+export WLR_RENDERER=pixman
+export GSK_RENDERER=cairo
+export LIBGL_ALWAYS_SOFTWARE=1
+export XDG_CURRENT_DESKTOP=Phrog:Phosh:GNOME
+exec dbus-run-session phoc -S -C /usr/share/phosh/phoc.ini -E /usr/sbin/phrog

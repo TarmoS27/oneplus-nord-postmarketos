@@ -1,0 +1,12 @@
+#!/bin/sh
+# Säästlikum protsessor OnePlusi init.qcom.post_boot.sh (lito) väärtustega. Argument: kiirus | puhkus | (tühi = mõlemad)
+F=/sys/devices/system/cpu/cpufreq
+if [ "$1" != puhkus ]; then
+	for p in 0 6 7; do
+		echo schedutil > $F/policy$p/scaling_governor
+		echo 0 > $F/policy$p/schedutil/up_rate_limit_us; echo 0 > $F/policy$p/schedutil/down_rate_limit_us
+		echo 1228800 > $F/policy$p/schedutil/hispeed_freq
+	done
+	echo 576000 > $F/policy0/scaling_min_freq
+fi
+[ "$1" = kiirus ] || echo N > /sys/module/lpm_levels/parameters/sleep_disabled

@@ -1,0 +1,8 @@
+// avicii: menüüikoonid "Foto (taga/ees)" tohivad ilma paroolita käivitada AINULT /usr/local/sbin/avicii-pildista
+polkit.addRule(function(action, subject) {
+  if (action.id == "org.freedesktop.policykit.exec" &&
+      action.lookup("program") == "/usr/local/sbin/avicii-pildista" &&
+      subject.isInGroup("wheel") && subject.local && subject.active) {
+    return polkit.Result.YES;
+  }
+});

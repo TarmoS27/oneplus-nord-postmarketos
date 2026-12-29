@@ -1,0 +1,14 @@
+#!/usr/bin/pulseaudio -nF
+# OnePlus Nord: süsteemi seadistus + telefoni kõlar (module-udev-detect ei oska seda kaarti)
+.include /etc/pulse/default.pa
+.nofail
+# Üldine tuvastus haarab muidu kõlari enda kätte (kui ADSP on sisselogimisel juba valmis)
+unload-module module-udev-detect
+unload-module module-alsa-card
+load-module module-alsa-sink device=hw:0,0 sink_name=avicii_kolar rate=48000 channels=2 format=s16le tsched=0 fragments=4 fragment_size=3840 sink_properties=device.description=Telefon
+set-sink-volume avicii_kolar 0x6666
+set-default-sink avicii_kolar
+load-module module-alsa-source device=hw:0,0 source_name=avicii_mikrofon rate=48000 channels=1 format=s16le tsched=0 fragments=4 fragment_size=1920 source_properties=device.description=Mikrofon
+set-source-volume avicii_mikrofon 0x1C000
+set-default-source avicii_mikrofon
+.fail

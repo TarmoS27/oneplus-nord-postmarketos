@@ -1,0 +1,5 @@
+// Andurid (pööramine, valgus, lähedus) Phoshile. polkit ei leia sel kernelil protsessi seanssi,
+// seega "aktiivse seansi" tingimus ei tööta -> luba rühmale wheel (nagu Restart/Power Off).
+polkit.addRule(function(action, subject) {
+    if (action.id.indexOf("net.hadess.SensorProxy.") === 0 && subject.isInGroup("wheel")) return polkit.Result.YES;
+});

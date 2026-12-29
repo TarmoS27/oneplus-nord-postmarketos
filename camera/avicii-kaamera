@@ -1,0 +1,11 @@
+#!/bin/sh
+# avicii-kaamera taga|ees — menüüikooni käivitaja (kasutaja õigustes)
+K=${1:-taga}
+notify-send -a Kaamera -i camera-photo -t 25000 "Pildistan ($K kaamera)" "Hoia telefoni paigal umbes 20 sekundit…"
+F=$(pkexec /usr/local/sbin/avicii-pildista "$K")
+if [ -n "$F" ] && [ -f "$F" ]; then
+  notify-send -a Kaamera -i camera-photo "Foto salvestatud" "Pildid → Camera: $(basename "$F")"
+  loupe "$F" >/dev/null 2>&1 &
+else
+  notify-send -a Kaamera -i dialog-error "Pildistamine ebaõnnestus" "Logi: /var/log/avicii-pildista.log"
+fi

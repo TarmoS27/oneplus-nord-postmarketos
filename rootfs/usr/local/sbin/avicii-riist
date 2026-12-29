@@ -1,0 +1,94 @@
+#!/usr/bin/python3
+# Avicii riistvara sild (root):
+#  1) vibramootor aw8697 (ainult /sys/class/leds/vibrator) -> uinput jõutagasiside-seade "avicii-vibra", mida feedbackd kasutab
+#  2) taskulamp: Phosh kirjutab led:torch_* heleduse, aga pm8150l vajab lisaks led:switch_2 (kanalid 1+2) sisselülitust
+import os, sys, struct, fcntl, select, time
+V = '/sys/class/leds/vibrator/'; L = '/sys/class/leds/led:'
+TORCH_MA = 250          # suurim mA kanali kohta (riistvara lubab taskulambile 500); välku (flash_*) ei kasutata kunagi
+TORCH_MIN = 25
+def log(*a): print(time.strftime('%F %T'), *a, flush=True)
+def w(p, v):
+    try:
+        with open(p, 'w') as f: f.write(str(v))
+    except OSError as e: log('kirjutus ebaõnnestus', p, e)
+def r(p):
+    try:
+        with open(p) as f: return int(f.read().strip() or 0)
+    except (OSError, ValueError): return 0
+EV_SYN, EV_FF, EV_UINPUT = 0, 0x15, 0x0101; UI_FF_UPLOAD, UI_FF_ERASE = 1, 2
+FF_RUMBLE, FF_PERIODIC, FF_CONSTANT, FF_SINE, FF_SQUARE, FF_TRIANGLE, FF_GAIN = 0x50, 0x51, 0x52, 0x5a, 0x58, 0x59, 0x60
+fd = os.open('/dev/uinput', os.O_RDWR | os.O_NONBLOCK)
+fcntl.ioctl(fd, 0x40045564, EV_SYN); fcntl.ioctl(fd, 0x40045564, EV_FF)
+for b in (FF_RUMBLE, FF_PERIODIC, FF_CONSTANT, FF_SINE, FF_SQUARE, FF_TRIANGLE, FF_GAIN): fcntl.ioctl(fd, 0x4004556b, b)
+fcntl.ioctl(fd, 0x405c5503, struct.pack('4H80sI', 0x19, 0x0aa1, 0x8697, 1, b'avicii-vibra', 16))
+fcntl.ioctl(fd, 0x5501)
+eff = {}            # efekti id -> kestus ms
+# NB: aw8697 "activate" kasutab RTP-lainekujusid, mis vajavad katkestust (GPIO 70), aga see ei tule -> jääb kinni.
+# "cont" = mootori pidev resonantsajam ilma failide ja katkestuseta; peatamise ajastan ise.
+lopp_aeg = 0
+def vibra(ms):
+    global lopp_aeg
+    ms = max(30, min(ms or 1000, 10000)); w(V + 'cont', 1); lopp_aeg = time.monotonic() + ms / 1000
+def vaikne():
+    global lopp_aeg
+    if lopp_aeg: w(V + 'cont', 0); lopp_aeg = 0
+log('vibra-seade loodud')
+tuli = False; nahtud = {}
+# Alguses kõik kustu: alglaadimisel võib LED-idel olla juhuslik heledus
+for n in ('switch_2', 'torch_0', 'torch_1', 'flash_0', 'flash_1'): w(L + n + '/brightness', 0)
+import subprocess
+# Taskulamp: Phosh saadab logind-ile SetBrightness("leds", "led:flash_0", väärtus). Kuulan seda süsteemisiinilt
+# (ainult lugemine). Välku ei süüdata: flash_* nullitakse ja põlema pannakse torch_0/1 piiratud vooluga.
+mon = subprocess.Popen(['dbus-monitor', '--system', "type='method_call',interface='org.freedesktop.login1.Session',member='SetBrightness'"], stdout=subprocess.PIPE)
+os.set_blocking(mon.stdout.fileno(), False)
+tuli = False; puhver = ''; kogu = []
+def lamp(soov, nimi='', v=0):
+    global tuli
+    time.sleep(0.2)                       # lase logind-il oma kirjutus enne teha
+    for n in ('flash_0', 'flash_1'): w(L + n + '/brightness', 0)
+    if soov:
+        # Phoshi liugur: väärtus on protsent selle LED-i max_brightness-ist -> sama protsent minu piirist
+        m = r(L + nimi[4:] + '/max_brightness') or 1500
+        ma = max(TORCH_MIN, min(TORCH_MA, round(v * TORCH_MA / m)))
+        for n in ('torch_0', 'torch_1'): w(L + n + '/brightness', ma)
+        w(L + 'switch_2/brightness', 1)   # ka põledes: draiver uuendab siis voolu
+    else:
+        w(L + 'switch_2/brightness', 0)
+        for n in ('torch_0', 'torch_1'): w(L + n + '/brightness', 0)
+    log('taskulamp', ('põleb %d mA' % ma) if soov else 'kustus') if soov != tuli or soov else None; tuli = soov
+def siin():
+    global puhver, kogu
+    try: puhver += os.read(mon.stdout.fileno(), 4096).decode(errors='replace')
+    except BlockingIOError: return
+    *read, puhver = puhver.split('\n')
+    for rida in read:
+        rida = rida.strip()
+        if 'member=SetBrightness' in rida: kogu = ['x']
+        elif kogu:
+            kogu.append(rida)
+            if len(kogu) == 4:
+                nimi = kogu[2].split('"')[1] if '"' in kogu[2] else ''
+                try: v = int(kogu[3].split()[-1])
+                except ValueError: v = 0
+                kogu = []
+                if nimi.startswith('led:flash_') or nimi.startswith('led:torch_'): lamp(v > 0, nimi, v)
+p = select.poll(); p.register(fd, select.POLLIN); p.register(mon.stdout.fileno(), select.POLLIN)
+while True:
+    oota = 2000 if not lopp_aeg else max(0, int((lopp_aeg - time.monotonic()) * 1000))
+    for kfd, _ in p.poll(oota):
+        if kfd != fd: siin(); continue
+        try: d = os.read(fd, 24 * 16)
+        except BlockingIOError: continue
+        for i in range(0, len(d) - 23, 24):
+            t, c, v = struct.unpack_from('HHi', d, i + 16)
+            if t == EV_UINPUT and c == UI_FF_UPLOAD:
+                b = bytearray(fcntl.ioctl(fd, 0xc06855c8, struct.pack('Ii', v, 0) + bytes(96)))
+                typ, eid = struct.unpack_from('Hh', b, 8); ln = struct.unpack_from('H', b, 18)[0]
+                eff[eid] = ln; struct.pack_into('i', b, 4, 0); fcntl.ioctl(fd, 0x406855c9, bytes(b))
+            elif t == EV_UINPUT and c == UI_FF_ERASE:
+                b = bytearray(fcntl.ioctl(fd, 0xc00c55ca, struct.pack('IiI', v, 0, 0)))
+                eff.pop(struct.unpack_from('I', b, 8)[0], None); struct.pack_into('i', b, 4, 0); fcntl.ioctl(fd, 0x400c55cb, bytes(b))
+            elif t == EV_FF and c != FF_GAIN:
+                if v > 0: vibra(eff.get(c, 300))
+                else: vaikne()
+    if lopp_aeg and time.monotonic() >= lopp_aeg: vaikne()

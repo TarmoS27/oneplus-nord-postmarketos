@@ -1,0 +1,14 @@
+#!/sbin/openrc-run
+
+description="OnePlus Nord QRTR name service"
+command="/usr/local/bin/qrtr-ns-custom"
+command_args="-f -v"
+command_background=true
+pidfile="/run/avicii-qrtr.pid"
+output_log="/var/log/avicii-qrtr.log"
+error_log="/var/log/avicii-qrtr.log"
+
+depend() {
+    need localmount
+    before avicii-pd-mapper
+}

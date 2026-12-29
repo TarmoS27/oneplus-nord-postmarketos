@@ -1,0 +1,310 @@
+diff --git a/device-oneplus-avicii/APKBUILD b/device-oneplus-avicii/APKBUILD
+index 33d5efb..72f0de2 100644
+--- a/device-oneplus-avicii/APKBUILD
++++ b/device-oneplus-avicii/APKBUILD
+@@ -4,7 +4,7 @@
+ pkgname=device-oneplus-avicii
+ pkgdesc="OnePlus Nord 5G"
+ pkgver=1
+-pkgrel=0
++pkgrel=1
+ url="https://postmarketos.org"
+ license="MIT"
+ arch="aarch64"
+@@ -29,6 +29,6 @@ package() {
+ }
+ 
+ sha512sums="
+-5f3128659b956e81d24678692d2bed472239a9e71a26831f8a724f6d02967684eee21a192d12e61a32d1284ea48fe00dee7fcfd9331e9616d0ffe0d7fbb358e5  deviceinfo
++c3b911829ef3af116ac0dec1cec6812a902bae703236125959528305acdcb770f8a0a4602393efeaa995f63d479afc5fa7b53b4c9ee6c041366408bbe2f237b4  deviceinfo
+ bfd15db619f9dc24607b786aa1aabd526950ac32c44f9538b18040f32c7f122c5ecd6297624e03516c212af21d3fc76919c7e8e8ca541b1990c36c01495065c1  modules-initfs
+ "
+diff --git a/device-oneplus-avicii/deviceinfo b/device-oneplus-avicii/deviceinfo
+index c06886a..74d7cd2 100644
+--- a/device-oneplus-avicii/deviceinfo
++++ b/device-oneplus-avicii/deviceinfo
+@@ -28,7 +28,7 @@ deviceinfo_flash_pagesize="4096"
+ deviceinfo_flash_sparse="true"
+ 
+ # boot header v2 (required for A/B devices)
+-deviceinfo_mkbootimg_header_version="2"
++deviceinfo_header_version="2"
+ 
+ # UFS storage requires 4096 sector size
+ deviceinfo_rootfs_image_sector_size="4096"
+@@ -36,3 +36,6 @@ deviceinfo_rootfs_image_sector_size="4096"
+ # Downstream kernel options
+ deviceinfo_kernel_cmdline="androidboot.hardware=qcom androidboot.memcg=1 androidboot.usbcontroller=a600000.dwc3 cgroup.memory=nokmem,nosocket loop.max_part=7 lpm_levels.sleep_disabled=1 msm_rtb.filter=0x237 reboot=panic_warm service_locator.enable=1 swiotlb=2048"
+ deviceinfo_no_fde="true"
++
++deviceinfo_dtb="vendor/20801/lito"
++deviceinfo_flash_offset_dtb="0x01f00000"
+diff --git a/linux-oneplus-avicii/APKBUILD b/linux-oneplus-avicii/APKBUILD
+index 8e6e04f..8b67426 100644
+--- a/linux-oneplus-avicii/APKBUILD
++++ b/linux-oneplus-avicii/APKBUILD
+@@ -7,7 +7,7 @@
+ 
+ pkgname=linux-oneplus-avicii
+ pkgver=4.19.300
+-pkgrel=1
++pkgrel=20
+ pkgdesc="OnePlus Nord 5G kernel fork (LineageOS downstream)"
+ arch="aarch64"
+ _carch="arm64"
+@@ -34,6 +34,9 @@ makedepends="
+ 
+ export CC="clang"
+ export HOSTCC="clang"
++export LLVM=1
++export LLVM_IAS=1
++export BRAND_SHOW_FLAG=oneplus
+ 
+ # Source
+ _repository="android_kernel_oneplus_sm7250"
+@@ -42,6 +45,11 @@ _config="config-$_flavor.$arch"
+ source="
+ 	$pkgname-$_commit.tar.gz::https://github.com/LineageOS/$_repository/archive/$_commit.tar.gz
+ 	$_config
++	icnss-diagnostic.patch
++	wlan-diagnostic.patch
++	smmu-diagnostic.patch
++	ipa-diagnostic.patch
++	ipa-qmi-diagnostic.patch
+ "
+ 
+ builddir="$srcdir/$_repository-$_commit"
+@@ -122,5 +130,10 @@ package() {
+ 
+ sha512sums="
+ edff0b0a5135854f942826c39bfbd56bc07a45e3987c4d1b75c94d1a34a3d7853ee68a4ae6faf1ad7318bf9b4966c2f5287b835ce4472b0789ad91decf3e4b01  linux-oneplus-avicii-fb4b4374d3b9ad0f10ba38d159585129f092fb3d.tar.gz
+-fcdf152e3b47ac9b17928d5d9f33af2e60b8740a277f05ea8e68f88932248bf5fe9d06ce27dc70975935a8803e710629c0344df991c3b60d22659d7474774294  config-oneplus-avicii.aarch64
++a4addcf32a8e52242900980e5801cee8025be16a23f93beb7a7d6b662f8e15f6a1baae135f210147190d24b3cdbf6c8dd323894bcb18612e724d6d8870130884  config-oneplus-avicii.aarch64
++80fa9f9e82c4981b6206fff081230b9ef57aab863c258d0b7dde1326db9ef84e275467c8fa940a9809afac84d4b1477e7dcc18bc79305b4f360d2c7953522a0e  icnss-diagnostic.patch
++720f1f002e6cf966c6d78a834695578c175a3acfbf97c633520c002c36876efd3860ddb9e43da1b9f76ad530ca3d6cd7b687a88cff9112dcd1af59d0b2053657  wlan-diagnostic.patch
++e3188ca53e382f9105303e1cc9144124a88795137d3d5c5f085082fb71176299ac5d6d40adef4a0a1594abfab66b714eca65eefb6bf3ce08b894436f2f689621  smmu-diagnostic.patch
++6ad18d7dcb06d6284c2d9380e7f8ac5ecee83c780b6cd27d558893680db3cb0b24a851d97fa6cf46619c63ffdca5924d25b2e6746e0e4f4634dd6b0d67be8263  ipa-diagnostic.patch
++83b50eeabef02d74ca58edf45b8f9e53429185784211d43b2a2be0bb9a44ad5180b728b90336b7c8c92d5d51fefab995101ea8b69f0c3840c70b280e677b5c09  ipa-qmi-diagnostic.patch
+ "
+diff --git a/linux-oneplus-avicii/config-oneplus-avicii.aarch64 b/linux-oneplus-avicii/config-oneplus-avicii.aarch64
+index 7924007..aafc4de 100644
+--- a/linux-oneplus-avicii/config-oneplus-avicii.aarch64
++++ b/linux-oneplus-avicii/config-oneplus-avicii.aarch64
+@@ -979,3 +979,17 @@ CONFIG_OVERLAY_FS=y
+ CONFIG_NLS_CODEPAGE_437=y
+ CONFIG_NLS_ISO8859_1=y
+ CONFIG_CMDLINE="cgroup_disable=pressure"
++
++# Required postmarketOS kernel options
++CONFIG_BINFMT_ELF=y
++CONFIG_BINFMT_SCRIPT=y
++CONFIG_CRYPTO_CBC=y
++CONFIG_FB=y
++CONFIG_NLS_ASCII=y
++CONFIG_SYSVIPC=y
++CONFIG_UEVENT_HELPER=y
++CONFIG_BT_HCIVHCI=y
++CONFIG_BT_RFCOMM=y
++CONFIG_BT_RFCOMM_TTY=y
++CONFIG_BT_BNEP=y
++CONFIG_BT_HIDP=y
+diff --git a/linux-oneplus-avicii/icnss-diagnostic.patch b/linux-oneplus-avicii/icnss-diagnostic.patch
+new file mode 100644
+index 0000000..38bfafd
+--- /dev/null
++++ b/linux-oneplus-avicii/icnss-diagnostic.patch
+@@ -0,0 +1,14 @@
++--- a/drivers/soc/qcom/icnss_qmi.c
+++++ b/drivers/soc/qcom/icnss_qmi.c
++@@ -307,6 +307,11 @@
++ 	}
++ 
++ 	priv->stats.ind_register_resp++;
+++
+++    pr_info("ICNSS_DIAG: fw_status_valid=%u fw_status=0x%llx\n",
+++            resp->fw_status_valid,
+++            (unsigned long long)resp->fw_status);
+++
++ 
++ 	if (resp->fw_status_valid &&
++ 	   (resp->fw_status & QMI_WLFW_ALREADY_REGISTERED_V01)) {
+diff --git a/linux-oneplus-avicii/ipa-diagnostic.patch b/linux-oneplus-avicii/ipa-diagnostic.patch
+new file mode 100644
+index 0000000..53c3814
+--- /dev/null
++++ b/linux-oneplus-avicii/ipa-diagnostic.patch
+@@ -0,0 +1,18 @@
++--- a/drivers/staging/qca-wifi-host-cmn/qdf/linux/src/i_qdf_ipa.h
+++++ b/drivers/staging/qca-wifi-host-cmn/qdf/linux/src/i_qdf_ipa.h
++@@ -964,9 +964,14 @@
++ {
++ 	struct ipa_smmu_in_params params_in;
++ 	struct ipa_smmu_out_params params_out;
+++	int ret;
++ 
++ 	params_in.smmu_client = IPA_SMMU_WLAN_CLIENT;
++-	ipa_get_smmu_params(&params_in, &params_out);
+++	ret = ipa_get_smmu_params(&params_in, &params_out);
+++	pr_info("AVICII_IPA: get_smmu_params ret=%d\n", ret);
+++	if (!ret)
+++		pr_info("AVICII_IPA: smmu_enable=%d shared_cb=%d\n",
+++			params_out.smmu_enable, params_out.shared_cb);
++ 
++ 	return params_out.smmu_enable;
++ }
+diff --git a/linux-oneplus-avicii/ipa-qmi-diagnostic.patch b/linux-oneplus-avicii/ipa-qmi-diagnostic.patch
+new file mode 100644
+index 0000000..12143bc
+--- /dev/null
++++ b/linux-oneplus-avicii/ipa-qmi-diagnostic.patch
+@@ -0,0 +1,58 @@
++--- a/drivers/platform/msm/ipa/ipa_v3/ipa_qmi_service.c
+++++ b/drivers/platform/msm/ipa/ipa_v3/ipa_qmi_service.c
++@@ -496,6 +496,8 @@
++ 		return ret;
++ 	}
++ 	ret = qmi_txn_wait(&txn, msecs_to_jiffies(timeout_ms));
+++	pr_info("AVICII_QMI_WAIT: msg_id=0x%x ret=%d timeout=%lu\n",
+++		req_desc->msg_id, ret, timeout_ms);
++ 
++ 	return ret;
++ }
++@@ -664,6 +666,9 @@
++ 	resp_desc.msg_id = QMI_IPA_INIT_MODEM_DRIVER_RESP_V01;
++ 	resp_desc.ei_array = ipa3_init_modem_driver_resp_msg_data_v01_ei;
++ 
+++	pr_info("AVICII_QMI_TX: uc_loaded=%d ssr_valid=%d ssr_bootup=%d\n",
+++		ipa3_uc_loaded_check(), req.is_ssr_bootup_valid,
+++		req.is_ssr_bootup);
++ 	pr_info("Sending QMI_IPA_INIT_MODEM_DRIVER_REQ_V01\n");
++ 	if (unlikely(!ipa_q6_clnt))
++ 		return -ETIMEDOUT;
++@@ -679,6 +684,9 @@
++ 		return rc;
++ 	}
++ 
+++	pr_info("AVICII_QMI_RX: rc=%d result=%d error=%d ssr=%d\n",
+++		rc, resp.resp.result, resp.resp.error,
+++		ipa3_rmnet_ctx.ipa_rmnet_ssr);
++ 	pr_info("QMI_IPA_INIT_MODEM_DRIVER_REQ_V01 response received\n");
++ 	return ipa3_check_qmi_response(rc,
++ 		QMI_IPA_INIT_MODEM_DRIVER_REQ_V01, resp.resp.result,
++@@ -1588,6 +1596,8 @@
++ 	/* Initialize modem IPA-driver */
++ 	IPAWANDBG("send ipa3_qmi_init_modem_send_sync_msg to modem\n");
++ 	rc = ipa3_qmi_init_modem_send_sync_msg();
+++	pr_info("AVICII_SSR: init_rc=%d ssr=%d\n",
+++		rc, ipa3_rmnet_ctx.ipa_rmnet_ssr);
++ 	if ((rc == -ENETRESET) || (rc == -ENODEV)) {
++ 		IPAWANERR(
++ 		"ipa3_qmi_init_modem_send_sync_msg failed due to SSR!\n");
++@@ -1605,6 +1615,7 @@
++ 	}
++ 
++ 	if (rc != 0) {
+++		pr_err("AVICII_IPA_FATAL: rc=%d\n", rc);
++ 		IPAWANERR("ipa3_qmi_init_modem_send_sync_msg failed\n");
++ 		/*
++ 		 * Hardware not responding.
++--- a/drivers/platform/msm/ipa/ipa_v3/ipa_uc.c
+++++ b/drivers/platform/msm/ipa/ipa_v3/ipa_uc.c
++@@ -698,6 +698,7 @@
++ 		mutex_lock(&uc_loaded_nb_lock);
++ 
++ 		ipa3_ctx->uc_ctx.uc_loaded = true;
+++		pr_info("AVICII_UC_READY: uc_loaded=1\n");
++ 
++ 		(void) blocking_notifier_call_chain(&uc_loaded_notifier, true,
++ 			ipa3_ctx);
+diff --git a/linux-oneplus-avicii/smmu-diagnostic.patch b/linux-oneplus-avicii/smmu-diagnostic.patch
+new file mode 100644
+index 0000000..3c54a5f
+--- /dev/null
++++ b/linux-oneplus-avicii/smmu-diagnostic.patch
+@@ -0,0 +1,28 @@
++--- a/drivers/staging/qcacld-3.0/core/cds/src/cds_api.c
+++++ b/drivers/staging/qcacld-3.0/core/cds/src/cds_api.c
++@@ -2935,12 +2935,16 @@
++ 	bool wlan_smmu_enabled;
++ 
++ 	domain = pld_smmu_get_domain(osdev->dev);
+++	pr_info("AVICII_SMMU: domain_present=%d ipa_present=%d\n",
+++		!!domain, ipa_present);
++ 	if (domain) {
++ 		int attr = 0;
++ 		int errno = iommu_domain_get_attr(domain,
++ 						  DOMAIN_ATTR_S1_BYPASS, &attr);
++ 
++ 		wlan_smmu_enabled = !errno && !attr;
+++		pr_info("AVICII_SMMU: attr_ret=%d attr=%d wlan_enabled=%d\n",
+++			errno, attr, wlan_smmu_enabled);
++ 	} else {
++ 		cds_info("No SMMU mapping present");
++ 		wlan_smmu_enabled = false;
++@@ -2957,6 +2961,8 @@
++ 	}
++ 
++ 	ipa_smmu_enabled = qdf_get_ipa_smmu_enabled();
+++	pr_info("AVICII_SMMU: ipa_enabled=%d wlan_enabled=%d\n",
+++		ipa_smmu_enabled, wlan_smmu_enabled);
++ 
++ 	osdev->smmu_s1_enabled = ipa_smmu_enabled && wlan_smmu_enabled;
++ 	if (ipa_smmu_enabled != wlan_smmu_enabled) {
+diff --git a/linux-oneplus-avicii/wlan-diagnostic.patch b/linux-oneplus-avicii/wlan-diagnostic.patch
+new file mode 100644
+index 0000000..5c02af1
+--- /dev/null
++++ b/linux-oneplus-avicii/wlan-diagnostic.patch
+@@ -0,0 +1,52 @@
++--- a/drivers/staging/qcacld-3.0/core/hdd/src/wlan_hdd_driver_ops.c
+++++ b/drivers/staging/qcacld-3.0/core/hdd/src/wlan_hdd_driver_ops.c
++@@ -535,22 +535,27 @@
++ 	cds_set_recovery_in_progress(false);
++ 
++ 	errno = hdd_init_qdf_ctx(dev, bdev, bus_type, bid);
+++	pr_info("AVICII_WLAN: hdd_init_qdf_ctx ret=%d\n", errno);
++ 	if (errno)
++ 		goto unlock;
++ 
++ 	dp_prealloc_init();
++ 
++ 	hdd_ctx = hdd_context_create(dev);
+++	pr_info("AVICII_WLAN: context_create ret=%ld\n",
+++		IS_ERR(hdd_ctx) ? PTR_ERR(hdd_ctx) : 0L);
++ 	if (IS_ERR(hdd_ctx)) {
++ 		errno = PTR_ERR(hdd_ctx);
++ 		goto assert_fail_count;
++ 	}
++ 
++ 	errno = hdd_wlan_startup(hdd_ctx);
+++	pr_info("AVICII_WLAN: hdd_wlan_startup ret=%d\n", errno);
++ 	if (errno)
++ 		goto hdd_context_destroy;
++ 
++ 	status = hdd_psoc_create_vdevs(hdd_ctx);
+++	pr_info("AVICII_WLAN: create_vdevs status=%d\n", status);
++ 	if (QDF_IS_STATUS_ERROR(status)) {
++ 		errno = qdf_status_to_os_return(status);
++ 		goto wlan_exit;
++@@ -609,11 +614,13 @@
++ 	hdd_info("probing driver");
++ 
++ 	errno = osif_psoc_sync_create_and_trans(&psoc_sync);
+++	pr_info("AVICII_WLAN: osif_psoc_sync_create_and_trans ret=%d\n", errno);
++ 	if (errno)
++ 		return errno;
++ 
++ 	osif_psoc_sync_register(dev, psoc_sync);
++ 	errno = __hdd_soc_probe(dev, bdev, bid, bus_type);
+++	pr_info("AVICII_WLAN: __hdd_soc_probe ret=%d\n", errno);
++ 	if (errno)
++ 		goto destroy_sync;
++ 
++@@ -644,6 +651,7 @@
++ 	cds_set_driver_in_bad_state(false);
++ 
++ 	errno = hdd_init_qdf_ctx(dev, bdev, bus_type, bid);
+++	pr_info("AVICII_WLAN: hdd_init_qdf_ctx ret=%d\n", errno);
++ 	if (errno)
++ 		goto unlock;
++ 

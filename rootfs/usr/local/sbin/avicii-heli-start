@@ -1,0 +1,24 @@
+#!/bin/sh
+# Helikiibi (ADSP) käivitus ja kõlari ühendamine. Partitsioone ega kalibratsiooni ei kirjuta.
+G=/var/lib/avicii-heli/pooleli
+say() { echo "$(date '+%F %T') $*"; }
+st() { for d in /sys/bus/msm_subsys/devices/subsys*; do [ "$(cat $d/name)" = "$1" ] && cat $d/state; done; }
+mkdir -p /var/lib/avicii-heli
+[ -e $G ] && { say "BLOKEERITUD: eelmine käivitus jäi pooleli. Lubamiseks: rm $G"; exit 1; }
+i=0; until [ "$(st modem)" = ONLINE ]; do i=$((i+1)); [ $i -gt 60 ] && break; sleep 1; done
+date > $G; sync
+[ "$(st adsp)" = ONLINE ] || echo 1 > /sys/kernel/boot_adsp/boot
+i=0; while grep -q 'no soundcards' /proc/asound/cards; do i=$((i+1)); [ $i -gt 30 ] && { say "PEATUS: helikaarti ei tekkinud"; rm -f $G; exit 1; }; sleep 1; done
+i=0; until amixer -c0 cget name='TFA Profile' >/dev/null 2>&1; do i=$((i+1)); [ $i -gt 10 ] && { say "HOIATUS: kõlarivõimendi seadistust ei laetud"; break; }; sleep 1; done
+amixer -q -c0 cset name='TFA Profile' MUSIC_48000
+amixer -q -c0 cset name='PRIM_MI2S_RX Format' S24_LE
+amixer -q -c0 cset name='PRIM_MI2S_RX Channels' Two
+amixer -q -c0 cset name='PRI_MI2S_RX Audio Mixer MultiMedia1' 1 && say "kõlar ühendatud"
+# Mikrofon (OnePlusi mixer_paths.xml: handset-mic)
+amixer -q -c0 cset name='TX DEC2 MUX' MSM_DMIC
+amixer -q -c0 cset name='TX_CDC_DMA_TX_3 Channels' One
+amixer -q -c0 cset name='TX_CDC_DMA_TX_3 Format' S16_LE
+amixer -q -c0 cset name='TX_AIF1_CAP Mixer DEC2' 1
+amixer -q -c0 cset name='TX DMIC MUX2' DMIC1
+amixer -q -c0 cset name='MultiMedia1 Mixer TX_CDC_DMA_TX_3' 1 && say "mikrofon ühendatud"
+rm -f $G; sync; say "adsp=$(st adsp) VALMIS"

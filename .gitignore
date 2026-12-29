@@ -1,0 +1,16 @@
+# build results and anything that must never be published (vendor files, calibration, images)
+/build/out/
+/build/work/
+/camera/juur/
+/camera/avicii-foto
+*.so
+*.o
+*.img
+*.apk
+*.mbn
+*.elf
+*.tlv
+*.cnt
+*.tgz
+*.log
+firmware/

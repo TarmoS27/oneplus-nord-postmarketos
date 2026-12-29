@@ -1,0 +1,39 @@
+#!/bin/sh
+# avicii-pildista taga|ees — teeb ühe foto Androidi kaamera-HAL-iga (chroot /var/lib/avicii-android/juur)
+# ja salvestab /home/@USER@/Pictures/Camera/. Väljastab salvestatud faili tee. Logi: /var/log/avicii-pildista.log
+# Ei ühenda persist-i ega kirjuta partitsioone.
+set -u
+case "${1:-}" in taga) K=0;; ees) K=1;; *) echo "kasutus: avicii-pildista taga|ees" >&2; exit 2;; esac
+J=/var/lib/avicii-android/juur; U=@USER@; D=/home/$U/Pictures/Camera
+exec 9>/run/avicii-pildista.lock; flock -n 9 || { echo "juba pildistab" >&2; exit 3; }
+exec 3>&1 >>/var/log/avicii-pildista.log 2>&1
+echo "=== $(date '+%F %T') $1"
+PIDS=""
+koristus() {
+  for p in $PIDS; do kill $p 2>/dev/null; done; sleep 1
+  for p in $PIDS; do kill -9 $p 2>/dev/null; done
+  for m in dev sys proc; do umount -R $J/$m 2>/dev/null || umount -lR $J/$m 2>/dev/null; done
+}
+trap koristus EXIT
+trap 'exit 1' INT TERM HUP
+mkdir -p /dev/binderfs; grep -q " /dev/binderfs " /proc/mounts || mount -t binder binder /dev/binderfs
+for b in binder hwbinder vndbinder; do [ -e /dev/$b ] || ln -s binderfs/$b /dev/$b; done
+for m in proc sys dev; do mountpoint -q $J/$m || mount --rbind /$m $J/$m; done
+mkdir -p $J/data/vendor/camera $J/data/avicii-foto; chmod 777 $J/data/vendor/camera
+E="/system/bin/env -i PATH=/system/bin:/vendor/bin ANDROID_ROOT=/system ANDROID_DATA=/data LD_PRELOAD=/system/lib64/libavicii-props.so"
+chroot $J $E /system/bin/servicemanager & PIDS="$PIDS $!"
+chroot $J $E /system/bin/hwservicemanager & PIDS="$PIDS $!"
+chroot $J $E /vendor/bin/vndservicemanager /dev/vndbinder & PIDS="$PIDS $!"
+sleep 2
+chroot $J $E /vendor/bin/hw/vendor.qti.hardware.display.allocator-service & PIDS="$PIDS $!"
+chroot $J $E /vendor/bin/hw/vendor.oplus.hardware.cameraMDM@1.0-service & PIDS="$PIDS $!"
+sleep 2
+N=IMG_$(date +%Y%m%d_%H%M%S)$( [ $K = 1 ] && echo _ees).png
+rm -f $J/data/avicii-foto/uus.png
+timeout -s KILL 100 chroot $J $E /vendor/bin/avicii-foto $K 20 yuv /data/avicii-foto/uus.png 2>&1 | grep -v "linker configuration"
+if [ -s $J/data/avicii-foto/uus.png ]; then
+  mkdir -p $D; chown $U:$U /home/$U/Pictures $D 2>/dev/null
+  mv $J/data/avicii-foto/uus.png $D/$N; chown $U:$U $D/$N; chmod 644 $D/$N
+  echo "OK $D/$N"; echo "$D/$N" >&3; exit 0
+fi
+echo "EBAÕNNESTUS"; exit 1

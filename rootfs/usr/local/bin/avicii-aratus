@@ -1,0 +1,35 @@
+#!/usr/bin/python3
+# Äratab ekraani nupuvajutusel. Tavaliselt teeb seda gnome-settings-daemon, mida see sessioon ei käivita.
+import sys
+from gi.repository import Gio, GLib
+bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+SS = ("org.gnome.ScreenSaver", "/org/gnome/ScreenSaver", "org.gnome.ScreenSaver")
+IM = ("org.gnome.Mutter.IdleMonitor", "/org/gnome/Mutter/IdleMonitor/Core", "org.gnome.Mutter.IdleMonitor")
+watch = None
+def log(*a): print(*a, flush=True)
+def call(t, m, args=None):
+    return bus.call_sync(*t, m, args, None, Gio.DBusCallFlags.NONE, 5000, None)
+def arm():
+    global watch
+    try:
+        if watch is None and call(SS, "GetActive").unpack()[0]:
+            watch = call(IM, "AddUserActiveWatch").unpack()[0]; log("ekraan kustus, valve", watch)
+    except GLib.Error as e: log("viga:", e.message)
+    return False
+def changed(c, s, p, i, sig, par):
+    global watch
+    if par.unpack()[0]: GLib.timeout_add(700, arm)   # nupu lahtilaskmine ei tohi kohe äratada
+    elif watch is not None:
+        try: call(IM, "RemoveWatch", GLib.Variant("(u)", (watch,)))
+        except GLib.Error: pass
+        watch = None
+def fired(c, s, p, i, sig, par):
+    global watch
+    if par.unpack()[0] != watch: return
+    watch = None; log("tegevus, äratan")
+    try: call(SS, "SetActive", GLib.Variant("(b)", (False,)))
+    except GLib.Error as e: log("viga:", e.message)
+F = Gio.DBusSignalFlags.NONE
+bus.signal_subscribe(SS[0], SS[2], "ActiveChanged", SS[1], None, F, changed)
+bus.signal_subscribe(IM[0], IM[2], "WatchFired", IM[1], None, F, fired)
+arm(); log("töötab"); GLib.MainLoop().run()

@@ -1,0 +1,8 @@
+#!/sbin/openrc-run
+description="OnePlus Nord GPS (NMEA geoclue'le)"
+supervisor=supervise-daemon
+command=/usr/local/sbin/avicii-gps-run
+command_user=nobody:nobody
+respawn_delay=5
+respawn_max=10
+start_pre() { checkpath -d -o nobody:nobody -m 0755 /run/avicii-gps; checkpath -f -o nobody:nobody -m 0644 /var/log/avicii-gps.log; }

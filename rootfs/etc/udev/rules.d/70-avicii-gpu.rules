@@ -1,0 +1,2 @@
+KERNEL=="kgsl-3d0", GROUP="video", MODE="0660"
+KERNEL=="ion", GROUP="video", MODE="0660"

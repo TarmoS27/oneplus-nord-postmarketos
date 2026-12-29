@@ -1,0 +1,20 @@
+#!/bin/sh
+I4=iptables-legacy; I6=ip6tables-legacy
+maha() { for I in $I4 $I6; do $I -P INPUT ACCEPT; $I -P FORWARD ACCEPT; $I -F; $I -X; done; }
+sisse() {
+  maha
+  for I in $I4 $I6; do
+    $I -A INPUT -i lo -j ACCEPT
+    $I -A INPUT -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+    $I -A INPUT -m conntrack --ctstate INVALID -j DROP
+    $I -A INPUT -i usb0 -p tcp --dport 22 -j ACCEPT
+  done
+  $I4 -A INPUT -p icmp -j ACCEPT
+  $I4 -A INPUT -i usb0 -p udp --dport 67 -j ACCEPT
+  for n in 192.168.0.0/16 10.0.0.0/8 172.16.0.0/12; do $I4 -A INPUT -p tcp --dport 22 -s $n -j ACCEPT; done
+  $I6 -A INPUT -p ipv6-icmp -j ACCEPT
+  $I6 -A INPUT -p udp --dport 546 -s fe80::/10 -j ACCEPT
+  for n in fe80::/10 fd00::/8; do $I6 -A INPUT -p tcp --dport 22 -s $n -j ACCEPT; done
+  for I in $I4 $I6; do $I -P INPUT DROP; $I -P FORWARD DROP; done
+}
+case "$1" in sisse) sisse;; maha) maha;; *) echo "kasutus: $0 sisse|maha"; exit 1;; esac

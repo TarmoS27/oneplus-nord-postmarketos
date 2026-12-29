@@ -1,0 +1,29 @@
+diff --git a/translate.c b/translate.c
+index 246b82d..2152044 100644
+--- a/translate.c
++++ b/translate.c
+@@ -84,8 +84,22 @@ static int translate_readonly(const char *file)
+ 
+ 	class_fd = open("/sys/class/remoteproc", O_RDONLY | O_DIRECTORY);
+ 	if (class_fd < 0) {
+-		warn("failed to open remoteproc class");
+-		return -1;
++		if (errno != ENOENT)
++			return -1;
++
++		if (strncmp(file, "modem_pr/", 9) != 0 && strcmp(file, "wlanmdsp.mbn") != 0) {
++			errno = ENOENT;
++			return -1;
++		}
++
++		int len = snprintf(path, sizeof(path),
++				   "/vendor/firmware_mnt/image/%s", file);
++		if (len < 0 || len >= (int)sizeof(path)) {
++			errno = ENAMETOOLONG;
++			return -1;
++		}
++
++		return open(path, O_RDONLY | O_NOFOLLOW);
+ 	}
+ 
+ 	class_dir = fdopendir(class_fd);

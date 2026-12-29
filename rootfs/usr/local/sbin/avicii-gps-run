@@ -1,0 +1,2 @@
+#!/bin/sh
+exec /usr/bin/python3 -u /usr/local/sbin/avicii-gps >> /var/log/avicii-gps.log 2>&1

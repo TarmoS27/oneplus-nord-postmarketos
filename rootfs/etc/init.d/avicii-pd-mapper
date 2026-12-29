@@ -1,0 +1,13 @@
+#!/sbin/openrc-run
+
+description="OnePlus Nord PD Mapper"
+command="/usr/local/bin/pd-mapper-debug"
+command_background=true
+pidfile="/run/avicii-pd-mapper.pid"
+output_log="/var/log/avicii-pd-mapper.log"
+error_log="/var/log/avicii-pd-mapper.log"
+
+depend() {
+    need avicii-qrtr
+    before avicii-rmtfs avicii-tqftp
+}

@@ -1,0 +1,84 @@
+#!/usr/bin/python3
+# OnePlus Nord GPS -> NMEA unix-sokkel geoclue'le. Modemi asukohateenus (QMI LOC) üle QRTR.
+# GPS töötab ainult siis, kui keegi (geoclue) on ühendatud — aku säästmiseks.
+import socket, struct, time, select, os, math
+SOCK = '/run/avicii-gps/nmea.sock'
+def log(*a): print(time.strftime('%F %T'), *a, flush=True)
+def tlv(t, v): return struct.pack('<BH', t, len(v)) + v
+def parse(d):
+    typ, tx, mid, ln = struct.unpack('<BHHH', d[:7]); out = {}; p = 7
+    while p + 3 <= len(d):
+        t, l = struct.unpack('<BH', d[p:p+3]); out[t] = d[p+3:p+3+l]; p += 3 + l
+    return typ, mid, out
+def find_loc(q):
+    q.sendto(struct.pack('<IIIII', 10, 16, 0, 0, 0), (1, 0xfffffffe)); end = time.time() + 3
+    while time.time() < end:
+        r, _, _ = select.select([q], [], [], 0.5)
+        if r:
+            d, a = q.recvfrom(4096)
+            if len(d) >= 20:
+                cmd, svc, inst, node, port = struct.unpack('<IIIII', d[:20])
+                if cmd == 4 and svc == 16: return node, port
+    return None
+def cs(s):
+    c = 0
+    for ch in s: c ^= ord(ch)
+    return f'${s}*{c:02X}\r\n'
+def dm(v, lat):
+    a = abs(v); d = int(a); m = (a - d) * 60
+    return (f'{d:02d}{m:07.4f}' if lat else f'{d:03d}{m:07.4f}'), ('N' if v >= 0 else 'S') if lat else ('E' if v >= 0 else 'W')
+def nmea(t):
+    lat = struct.unpack('<d', t[0x10])[0]; lon = struct.unpack('<d', t[0x11])[0]
+    hdop = struct.unpack('<fff', t[0x24])[1] if 0x24 in t and len(t[0x24]) >= 12 else 1.0
+    if 0x12 in t:  # geoclue arvutab täpsuse HDOP-ist; teisendan tegeliku määramatuse sobivaks HDOP-iks (~5 m ühiku kohta)
+        hdop = max(0.5, struct.unpack('<f', t[0x12])[0] / 5.0)
+    alt = struct.unpack('<f', t[0x1B])[0] if 0x1B in t else 0.0
+    nsat = t[0x2C][0] if 0x2C in t and t[0x2C] else 4
+    ts = struct.unpack('<Q', t[0x25])[0] / 1000 if 0x25 in t else time.time()
+    g = time.gmtime(ts); hms = time.strftime('%H%M%S', g) + f'.{int(ts * 100) % 100:02d}'
+    la, ns = dm(lat, True); lo, ew = dm(lon, False)
+    out = cs(f'GPGGA,{hms},{la},{ns},{lo},{ew},1,{nsat:02d},{hdop:.1f},{alt:.1f},M,0.0,M,,')
+    spd = struct.unpack('<f', t[0x18])[0] * 1.943844 if 0x18 in t else 0.0
+    hdg = struct.unpack('<f', t[0x20])[0] if 0x20 in t else 0.0
+    out += cs(f'GPRMC,{hms},A,{la},{ns},{lo},{ew},{spd:.1f},{hdg:.1f},{time.strftime("%d%m%y", g)},,,A')
+    return out.encode()
+def main():
+    os.makedirs(os.path.dirname(SOCK), exist_ok=True)
+    try: os.unlink(SOCK)
+    except FileNotFoundError: pass
+    srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM); srv.bind(SOCK); os.chmod(SOCK, 0o666); srv.listen(4)
+    q = socket.socket(42, socket.SOCK_DGRAM); loc = None; clients = []; running = False; txn = 1; lastfix = 0
+    def req(mid, body=b''):
+        nonlocal txn; txn = txn % 60000 + 1
+        q.sendto(struct.pack('<BHHH', 0, txn, mid, len(body)) + body, loc)
+    log('ootan ühendusi', SOCK)
+    while True:
+        want = bool(clients)
+        if want and not running:
+            loc = loc or find_loc(q)
+            if loc:
+                req(0x0021, tlv(1, struct.pack('<Q', 1)))
+                req(0x0022, tlv(1, b'\x07') + tlv(0x10, struct.pack('<I', 1)) + tlv(0x13, struct.pack('<I', 1000)))
+                running = True; log('GPS sees, kliente', len(clients))
+            else: log('LOC teenust ei leitud'); time.sleep(5)
+        elif not want and running:
+            req(0x0023, tlv(1, b'\x07')); running = False; log('GPS väljas')
+        r, _, _ = select.select([srv, q] + clients, [], [], 5)
+        for x in r:
+            if x is srv:
+                c, _ = srv.accept(); clients.append(c)
+            elif x is q:
+                d, a = q.recvfrom(65536)
+                if len(d) < 7: continue
+                typ, mid, t = parse(d)
+                if mid == 0x0024 and t.get(1) == b'\0\0\0\0' and 0x10 in t:
+                    if time.time() - lastfix > 300: log('asukoht leitud')
+                    lastfix = time.time(); data = nmea(t)
+                    for c in clients[:]:
+                        try: c.sendall(data)
+                        except OSError: clients.remove(c); c.close()
+            else:
+                try: gone = not x.recv(4096)
+                except OSError: gone = True
+                if gone: clients.remove(x); x.close()
+main()

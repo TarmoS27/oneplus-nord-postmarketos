@@ -1,0 +1,10 @@
+#!/bin/sh
+
+exec 3</dev/subsys_modem || exit 1
+
+echo "MODEM_ACTIVE"
+cat /sys/bus/msm_subsys/devices/subsys0/state
+
+while true; do
+    sleep 60
+done

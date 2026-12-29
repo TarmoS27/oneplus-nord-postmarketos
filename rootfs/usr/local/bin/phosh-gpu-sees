@@ -1,0 +1,9 @@
+#!/bin/sh
+# phoci sees: rakendused kasutavad endiselt süsteemi Mesat ja protsessorit
+P=$(cat "$XDG_RUNTIME_DIR/avicii-phoc.pid")
+if [ "$AVICII_REZIIM" = proov ]; then ( sleep 120; kill $P; sleep 5; kill -9 $P ) & 
+else ( sleep 30; kill -0 $P && rm -f "$AVICII_K" ) & fi
+unset LD_LIBRARY_PATH GBM_BACKENDS_PATH VK_DRIVER_FILES MESA_LOADER_DRIVER_OVERRIDE WLR_RENDERER
+export LIBGL_ALWAYS_SOFTWARE=1
+export LD_PRELOAD=/usr/local/lib/libavicii-faccess.so
+exec /usr/local/bin/phosh-with-osk

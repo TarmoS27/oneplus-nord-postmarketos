@@ -1,0 +1,63 @@
+#!/sbin/openrc-run
+
+description="Set the Avicii modem to online after the modem subsystem starts"
+
+depend() {
+    need avicii-modem
+}
+
+dms() {
+    LC_ALL=C LD_LIBRARY_PATH=/usr/local/lib/avicii-qmi \
+        timeout 10s /usr/sbin/qmicli -d "qrtr://$1" "$2"
+}
+
+operating_mode() {
+    local response
+    response=$(dms "$1" --dms-get-operating-mode 2>/dev/null) || return 1
+    printf '%s\n' "$response" | awk '
+        $1 == "Mode:" {
+            mode = $2
+            gsub(/[^a-z-]/, "", mode)
+            print mode
+        }'
+}
+
+start() {
+    local attempt listing node mode
+    mode=
+    ebegin "Checking Avicii modem operating mode"
+    for attempt in 1 2 3 4 5; do
+        if listing=$(timeout 3s qrtr-lookup 2 2>/dev/null); then
+            node=$(printf '%s\n' "$listing" | awk '
+                $1 == 2 && $4 ~ /^[0-9]+$/ && !seen[$4]++ { node = $4; count++ }
+                END { if (count == 1) print node; else if (count > 1) exit 1 }'
+            ) || { eend 1 "Multiple QRTR nodes advertise DMS"; return 1; }
+            if [ -n "$node" ] && mode=$(operating_mode "$node"); then
+                break
+            fi
+        fi
+        sleep 1
+    done
+    case "$mode" in
+        online) eend 0; return 0 ;;
+        shutting-down) ;;
+        *) eend 1 "Expected DMS online or shutting-down"; return 1 ;;
+    esac
+
+    if ! dms "$node" --dms-set-operating-mode=online >/dev/null 2>&1; then
+        eend 1 "DMS online request failed"
+        return 1
+    fi
+    for attempt in 1 2 3; do
+        if [ "$(operating_mode "$node")" = online ]; then
+            eend 0
+            return 0
+        fi
+        sleep 1
+    done
+    eend 1 "DMS online mode was not confirmed"
+}
+
+stop() {
+    return 0
+}

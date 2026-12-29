@@ -1,0 +1,6 @@
+// Administraator (rühm wheel) võib paroolita taaskäivitada ja välja lülitada.
+// subject.local/active ei saa kasutada: polkit ei leia kerneliga 4.19 protsessi seanssi ("Process not found").
+polkit.addRule(function(action, subject) {
+    if (/^org\.freedesktop\.login1\.(reboot|power-off)(-multiple-sessions)?$/.test(action.id) &&
+        subject.isInGroup("wheel")) return polkit.Result.YES;
+});

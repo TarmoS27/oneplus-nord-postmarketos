@@ -1,0 +1,8 @@
+#!/sbin/openrc-run
+description="OnePlus Nord puuteekraani äratus"
+command=/usr/local/sbin/avicii-puude
+command_background=yes
+pidfile=/run/avicii-puude.pid
+output_log=/var/log/avicii-puude.log
+error_log=/var/log/avicii-puude.log
+depend() { before greetd; }

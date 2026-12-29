@@ -1,0 +1,17 @@
+#!/sbin/openrc-run
+description="OnePlus Nord Bluetooth"
+depend() { need avicii-modem; after avicii-wifi bluetooth rfkill; }
+start() {
+	ebegin "Bluetooth käivitus taustal"
+	setsid /usr/local/sbin/avicii-bt-start >> /var/log/avicii-bt.log 2>&1 < /dev/null &
+	eend 0
+}
+stop() {
+	ebegin "Bluetooth seiskamine"
+	# NB: init-skripti enda protsessinimi on samuti "avicii-bt", seega otsi täpse käsurea järgi
+	pkill -TERM -f '^/bin/sh /usr/local/sbin/avicii-bt-start'
+	pkill -TERM -f '^/usr/local/lib/avicii-bt/avicii-bt '
+	local i=0; while pgrep -f '^/usr/local/lib/avicii-bt/avicii-bt ' >/dev/null && [ $i -lt 30 ]; do sleep 0.1; i=$((i+1)); done
+	rm -f /var/lib/avicii-bt/pooleli
+	eend 0
+}

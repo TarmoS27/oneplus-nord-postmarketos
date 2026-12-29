@@ -1,0 +1,60 @@
+#!/usr/bin/python3
+# Väike org.gnome.SessionManager: Phoshi Restart/Power Off/Log Out vajab seda, aga gnome-session siin ei tööta.
+# Kinnitust küsib Phoshi enda aken; toimingu teeb logind.
+import os, signal, subprocess, sys
+from gi.repository import Gio, GLib
+XML = """<node><interface name='org.gnome.SessionManager'>
+<method name='Shutdown'/><method name='Reboot'/>
+<method name='Logout'><arg type='u' direction='in'/></method>
+<method name='CanShutdown'><arg type='b' direction='out'/></method>
+<method name='CanRebootToFirmwareSetup'><arg type='b' direction='out'/></method>
+<method name='IsSessionRunning'><arg type='b' direction='out'/></method>
+<method name='RegisterClient'><arg type='s' direction='in'/><arg type='s' direction='in'/><arg type='o' direction='out'/></method>
+<method name='UnregisterClient'><arg type='o' direction='in'/></method>
+<method name='Inhibit'><arg type='s' direction='in'/><arg type='u' direction='in'/><arg type='s' direction='in'/><arg type='u' direction='in'/><arg type='u' direction='out'/></method>
+<method name='Uninhibit'><arg type='u' direction='in'/></method>
+<method name='IsInhibited'><arg type='u' direction='in'/><arg type='b' direction='out'/></method>
+<method name='GetInhibitors'><arg type='ao' direction='out'/></method>
+<property name='SessionName' type='s' access='read'/><property name='SessionIsActive' type='b' access='read'/>
+<property name='InhibitedActions' type='u' access='read'/><property name='Renderer' type='s' access='read'/>
+</interface></node>"""
+bus = Gio.bus_get_sync(Gio.BusType.SESSION, None); inh = {}; n = [0]
+DLG = ("org.gnome.Shell", "/org/gnome/SessionManager/EndSessionDialog", "org.gnome.SessionManager.EndSessionDialog")
+def log(*a): print(*a, flush=True)
+def logind(m):
+    log("logind", m)
+    try: Gio.bus_get_sync(Gio.BusType.SYSTEM, None).call_sync("org.freedesktop.login1", "/org/freedesktop/login1", "org.freedesktop.login1.Manager", m, GLib.Variant("(b)", (False,)), None, 0, 10000, None)
+    except GLib.Error as e: log("viga:", e.message)
+def tee(t):
+    if t == 2: logind("Reboot")
+    elif t == 1: logind("PowerOff")
+    else:
+        for p in subprocess.run(["pidof", "phosh"], capture_output=True, text=True).stdout.split(): os.kill(int(p), signal.SIGTERM)
+def kysi(t):
+    def done(b, r):
+        try: b.call_finish(r); log("kinnitusaken avatud", t)
+        except GLib.Error as e: log("kinnitusakent ei saanud avada:", e.message)
+    bus.call(*DLG, "Open", GLib.Variant("(uuuao)", (t, 0, 60, [])), None, 0, 5000, None, done)
+def kutse(c, snd, path, iface, m, a, inv):
+    r = None
+    if m == "Reboot": kysi(2)
+    elif m == "Shutdown": kysi(1)
+    elif m == "Logout": kysi(0)
+    elif m == "CanShutdown" or m == "IsSessionRunning": r = GLib.Variant("(b)", (True,))
+    elif m == "CanRebootToFirmwareSetup": r = GLib.Variant("(b)", (False,))
+    elif m == "RegisterClient": n[0] += 1; r = GLib.Variant("(o)", (f"/org/gnome/SessionManager/Client{n[0]}",))
+    elif m == "Inhibit": n[0] += 1; inh[n[0]] = a.unpack()[3]; r = GLib.Variant("(u)", (n[0],))
+    elif m == "Uninhibit": inh.pop(a.unpack()[0], None)
+    elif m == "IsInhibited": r = GLib.Variant("(b)", (any(f & a.unpack()[0] for f in inh.values()),))
+    elif m == "GetInhibitors": r = GLib.Variant("(ao)", ([],))
+    inv.return_value(r)
+def omadus(c, snd, path, iface, p):
+    f = 0
+    for x in inh.values(): f |= x
+    return {"SessionName": GLib.Variant("s", "phosh"), "SessionIsActive": GLib.Variant("b", True), "InhibitedActions": GLib.Variant("u", f), "Renderer": GLib.Variant("s", "")}[p]
+bus.register_object("/org/gnome/SessionManager", Gio.DBusNodeInfo.new_for_xml(XML).interfaces[0], kutse, omadus, None)
+for s, t in (("ConfirmedReboot", 2), ("ConfirmedShutdown", 1), ("ConfirmedLogout", 0)):
+    bus.signal_subscribe(DLG[0], DLG[2], s, DLG[1], None, 0, lambda *a, t=t: tee(t))
+L = GLib.MainLoop()
+Gio.bus_own_name_on_connection(bus, "org.gnome.SessionManager", 0, lambda *a: log("töötab"), lambda *a: (log("nimi on juba võetud"), L.quit()))
+L.run()

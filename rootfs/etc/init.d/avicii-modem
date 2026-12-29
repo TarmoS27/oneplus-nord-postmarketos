@@ -1,0 +1,35 @@
+#!/sbin/openrc-run
+
+description="OnePlus Nord modem activation"
+command="/usr/local/bin/avicii-modem-hold"
+command_background=true
+pidfile="/run/avicii-modem.pid"
+output_log="/var/log/avicii-modem.log"
+error_log="/var/log/avicii-modem.log"
+
+depend() {
+    need avicii-qrtr avicii-pd-mapper
+    need avicii-rmtfs avicii-tqftp
+    before modemmanager
+}
+
+start_pre() {
+    local i=0
+
+    while [ "$i" -lt 20 ]; do
+        if qrtr-lookup 2>/dev/null | awk '
+            $1 == 64 { a=1 }
+            $1 == 14 { b=1 }
+            $1 == 4096 { c=1 }
+            END { exit !(a && b && c) }
+        '; then
+            return 0
+        fi
+
+        sleep 1
+        i=$((i + 1))
+    done
+
+    eerror "Required QRTR services not available"
+    return 1
+}

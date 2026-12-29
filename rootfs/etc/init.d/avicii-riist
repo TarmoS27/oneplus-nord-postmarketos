@@ -1,0 +1,9 @@
+#!/sbin/openrc-run
+description="OnePlus Nord vibratsioon ja taskulamp"
+command=/usr/local/sbin/avicii-riist
+command_background=yes
+pidfile=/run/avicii-riist.pid
+output_log=/var/log/avicii-riist.log
+error_log=/var/log/avicii-riist.log
+depend() { before feedbackd; after udev; }
+stop_post() { echo 0 > /sys/class/leds/led:switch_2/brightness; echo 0 > /sys/class/leds/vibrator/activate; }

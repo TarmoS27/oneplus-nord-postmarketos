@@ -1,0 +1,30 @@
+#!/bin/sh
+# Ohutu süsteemiuuendus OnePlus Nordile: varukoopia -> eelvaade -> kinnitus -> uuendus -> kontroll.
+# Käivita: sudo avicii-uuenda
+[ "$(id -u)" = 0 ] || { echo "Käivita nii: sudo avicii-uuenda"; exit 1; }
+V=/var/lib/avicii-varu; mkdir -p $V; chmod 700 $V; T=$(date +%Y%m%d-%H%M)
+echo "1/4 Varukoopia..."
+cd / && tar czf $V/varu-$T.tgz $(for x in etc/init.d etc/runlevels etc/udev/rules.d etc/polkit-1/rules.d etc/geoclue/conf.d etc/apk/world etc/apk/protected_paths.d \
+  etc/avicii-phoc.ini etc/phrog etc/conf.d etc/rc.conf etc/group etc/fstab etc/hosts etc/libinput \
+  usr/share/wayland-sessions usr/local opt/avicii-mesa var/lib/avicii-andurid home/@USER@/.config/pulse home/@USER@/.config/avicii-gpu; do [ -e "$x" ] && echo "$x"; done) || echo "!! varukoopia viga"
+apk info -v | sort > $V/paketid-$T.txt
+ls -t $V/varu-*.tgz | tail -n +4 | xargs -r rm -f; ls -t $V/paketid-*.txt | tail -n +6 | xargs -r rm -f
+echo "   $V/varu-$T.tgz ($(du -h $V/varu-$T.tgz | cut -f1))"
+echo "2/4 Uuenduste nimekiri..."
+apk update -q || { echo "Internetti pole? Katkestan."; exit 1; }
+L=$(apk upgrade -s 2>/dev/null | grep -E "Upgrading|Installing|Purging|Replacing")
+[ -n "$L" ] || { echo "Uuendusi pole."; exit 0; }
+echo "$L" | sed 's/^ *([0-9]*\/[0-9]*) /   /' | head -60; echo "   kokku: $(echo "$L" | wc -l)"
+R=$(echo "$L" | grep -oE "(Upgrading|Installing|Purging|Replacing) [^ ]+" | awk '{print $2}' | grep -E "^(phosh|phoc|wlroots|mesa|libdisplay-info|libdrm|vulkan|linux-|device-oneplus|postmarketos-base|pulseaudio|pipewire|wireplumber|iio-sensor-proxy|libssc|geoclue|polkit|openrc|feedbackd|greetd|phrog|elogind|seatd|libqmi|qmi-utils|hexagonrpcd|musl|python3|bluez|networkmanager|wpa_supplicant|udev|eudev)" | tr '\n' ' ')
+[ -n "$R" ] && echo "   TÄHELEPANU, puudutab meie parandusi: $R"
+printf "3/4 Kas uuendan? Kirjuta JAH: "; read a; [ "$a" = JAH ] || { echo "Katkestatud, midagi ei muudetud."; exit 0; }
+apk upgrade || echo "!! apk andis vea"
+echo "4/4 Kontroll..."
+P=0
+for f in /opt/avicii-mesa/lib/libvulkan_freedreno.so /opt/avicii-mesa/lib/libgallium-*.so /usr/local/sbin/hexagonrpcd-avicii /usr/local/lib/avicii-bt/avicii-bt; do
+  [ -e "$f" ] && ldd "$f" 2>&1 | grep -q "not found" && { echo "   !! $f: puuduv teek: $(ldd $f 2>&1 | grep 'not found' | awk '{print $1}' | tr '\n' ' ')"; P=1; }
+done
+grep -q phosh-pixman /usr/share/wayland-sessions/phosh.desktop || { echo "   !! seansifail muutus"; P=1; }
+N=$(find /etc /usr/share/wayland-sessions -name "*.apk-new" -newer $V/varu-$T.tgz 2>/dev/null)
+[ -n "$N" ] && echo "   Uued vaikeseaded (meie omad jäid alles): $N"
+[ $P = 0 ] && echo "   Kõik korras. Taaskäivita telefon." || echo "   Ära taaskäivita enne, kui see on parandatud. Taastamine: tar xzf $V/varu-$T.tgz -C /"

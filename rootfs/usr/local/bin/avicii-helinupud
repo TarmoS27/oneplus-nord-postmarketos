@@ -1,0 +1,31 @@
+#!/usr/bin/python3
+# Helitugevuse nupud: Phosh ei muuda helitugevust, sest meie kõlaril pole "porti" (Gvc assertion). Teen seda ise.
+import glob, os, select, struct, subprocess, time
+from gi.repository import Gio, GLib
+SAMM = 5
+def seade(nimi):
+    for g in glob.glob('/sys/class/input/event*/device/name'):
+        if open(g).read().strip() == nimi: return os.open('/dev/input/' + g.split('/')[4], os.O_RDONLY)
+fds = [f for f in (seade('gpio-keys'), seade('qpnp_pon')) if f is not None]
+bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+def tase():
+    o = subprocess.run(['pactl', 'get-sink-volume', '@DEFAULT_SINK@'], capture_output=True, text=True).stdout
+    m = subprocess.run(['pactl', 'get-sink-mute', '@DEFAULT_SINK@'], capture_output=True, text=True).stdout
+    try: v = int(o.split('%')[0].split()[-1])
+    except (ValueError, IndexError): v = 0
+    return v, 'yes' in m
+def muuda(d):
+    v, vaigis = tase()
+    v = max(0, min(100, v + d))
+    subprocess.run(['pactl', 'set-sink-volume', '@DEFAULT_SINK@', '%d%%' % v])
+    if d > 0 and vaigis: subprocess.run(['pactl', 'set-sink-mute', '@DEFAULT_SINK@', '0']); vaigis = False
+    ikoon = 'audio-volume-muted-symbolic' if vaigis or v == 0 else 'audio-volume-%s-symbolic' % ('low' if v < 34 else 'medium' if v < 67 else 'high')
+    try: bus.call_sync('org.gnome.Shell', '/org/gnome/Shell', 'org.gnome.Shell', 'ShowOSD', GLib.Variant('(a{sv})', ({'icon': GLib.Variant('s', ikoon), 'level': GLib.Variant('d', v / 100)},)), None, 0, 1000, None)
+    except GLib.Error: pass
+print(time.strftime('%T'), 'nuppe:', len(fds), flush=True)
+while True:
+    for f in select.select(fds, [], [])[0]:
+        d = os.read(f, 24 * 8)
+        for i in range(0, len(d) - 23, 24):
+            t, c, v = struct.unpack_from('HHi', d, i + 16)
+            if t == 1 and v in (1, 2) and c in (114, 115): muuda(SAMM if c == 115 else -SAMM)

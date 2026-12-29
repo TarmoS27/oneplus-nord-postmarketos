@@ -1,0 +1,12 @@
+#!/sbin/openrc-run
+description="OnePlus Nord Wi-Fi käivitus"
+depend() {
+	need avicii-modem
+	after avicii-modem-online networkmanager
+}
+start() {
+	ebegin "Wi-Fi käivitus taustal"
+	setsid /usr/local/sbin/avicii-wifi-start >> /var/log/avicii-wifi.log 2>&1 < /dev/null &
+	eend 0
+}
+stop() { return 0; }

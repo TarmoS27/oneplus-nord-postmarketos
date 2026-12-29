@@ -1,0 +1,4 @@
+#!/bin/sh
+# Käivitab andurite failiabi tõlgiga (vt /etc/init.d/avicii-andurid)
+export LD_PRELOAD=/usr/local/lib/libavicii-fastrpc-tolk.so
+exec /usr/local/sbin/hexagonrpcd-avicii -f /dev/fastrpc-adsp -d adsp -s -R /var/lib/avicii-andurid >> /var/log/avicii-andurid.log 2>&1

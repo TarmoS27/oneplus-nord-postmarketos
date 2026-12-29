@@ -1,0 +1,6 @@
+#!/sbin/openrc-run
+# Tulemüür iptables-legacy'ga (selle kerneli nftables puudub). Sissetulev: SSH ainult USB-st ja kohtvõrgust, mitte internetist.
+description="OnePlus Nord tulemüür"
+depend() { before net; after modules; }
+start() { ebegin "Tulemüür sisse"; /usr/local/sbin/avicii-tulemyyr sisse; eend $?; }
+stop() { ebegin "Tulemüür maha"; /usr/local/sbin/avicii-tulemyyr maha; eend $?; }

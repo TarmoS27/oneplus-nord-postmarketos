@@ -1,0 +1,15 @@
+#!/sbin/openrc-run
+
+description="OnePlus Nord RMTFS"
+command="/usr/sbin/rmtfs"
+command_args="-r -v -o /var/lib/rmtfs"
+command_background=true
+pidfile="/run/avicii-rmtfs.pid"
+output_log="/var/log/avicii-rmtfs.log"
+error_log="/var/log/avicii-rmtfs.log"
+
+depend() {
+    need avicii-qrtr
+    after avicii-pd-mapper udev-settle
+    before modemmanager
+}

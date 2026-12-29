@@ -1,0 +1,11 @@
+#!/bin/sh
+# Töölaud graafikakiibil (Zink + Turnip/KGSL). Käivitab phosh-pixman, kui see on lubatud.
+# $1 = proov: lõpetab ise 120 s pärast
+export AVICII_REZIIM=$1 M=/opt/avicii-mesa AVICII_K=$HOME/.cache/avicii-gpu-pooleli
+[ -n "$XDG_RUNTIME_DIR" ] || export XDG_RUNTIME_DIR=$(mktemp -d /tmp/phosh-runtime.XXXXXX)
+export LD_PRELOAD=/usr/local/lib/libavicii-faccess.so GLYCIN_DISABLE_SANDBOX=i-know-the-risks
+export LIBSEAT_BACKEND=seatd XDG_CURRENT_DESKTOP=Phosh:GNOME GSK_RENDERER=cairo
+export WLR_RENDERER=gles2 MESA_LOADER_DRIVER_OVERRIDE=zink
+export LD_LIBRARY_PATH=$M/lib GBM_BACKENDS_PATH=$M/lib/gbm VK_DRIVER_FILES=$M/share/vulkan/icd.d/freedreno_icd.armv8-a.json
+mkdir -p "$HOME/.cache"; date > "$AVICII_K"; sync
+exec dbus-run-session sh -c 'echo $$ > "$XDG_RUNTIME_DIR/avicii-phoc.pid"; C=/etc/avicii-phoc.ini; [ -r $C ] || C=/usr/share/phosh/phoc.ini; exec env LD_PRELOAD="$LD_PRELOAD /usr/local/lib/libavicii-glfinish.so" phoc -S -C $C -E /usr/local/bin/phosh-gpu-sees' > "$HOME/.cache/avicii-gpu.log" 2>&1

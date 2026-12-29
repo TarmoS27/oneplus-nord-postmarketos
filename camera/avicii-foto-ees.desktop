@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Foto (ees)
+Comment=Tee foto eeskaameraga (salvestub Pildid → Camera)
+Exec=/usr/local/bin/avicii-kaamera ees
+Icon=camera-photo
+Terminal=false
+Categories=Graphics;Photography;

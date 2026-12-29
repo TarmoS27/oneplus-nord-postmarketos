@@ -1,0 +1,26 @@
+#!/sbin/openrc-run
+
+description="OnePlus Nord WLAN TQFTP"
+command="/usr/local/bin/tqftpserv-wlan"
+command_args="-d"
+command_background=true
+pidfile="/run/avicii-tqftp.pid"
+output_log="/var/log/avicii-tqftp.log"
+error_log="/var/log/avicii-tqftp.log"
+
+depend() {
+    need avicii-qrtr localmount
+    after avicii-pd-mapper udev-settle
+}
+
+start_pre() {
+    mkdir -p /vendor/firmware_mnt
+
+    if ! grep -qs ' /vendor/firmware_mnt ' /proc/mounts; then
+        mount -t vfat -o ro \
+            /dev/disk/by-partlabel/modem_b \
+            /vendor/firmware_mnt || return 1
+    fi
+
+    test -r /vendor/firmware_mnt/image/wlanmdsp.mbn
+}

@@ -1,0 +1,19 @@
+#!/sbin/openrc-run
+# Andurite failiabi helikiibi anduriosale (hexagonrpcd + tõlk allavoolu adsprpc jaoks). persist-i ei puuduta.
+description="OnePlus Nord andurid (SSC failiabi)"
+supervisor=supervise-daemon
+command=/usr/local/sbin/avicii-andurid-run
+command_user=fastrpc:fastrpc
+respawn_delay=5
+respawn_max=5
+depend() { after avicii-heli; before iio-sensor-proxy; }
+start_pre() {
+	checkpath -f -o fastrpc:fastrpc -m 0644 /var/log/avicii-andurid.log
+	# helikiip (ADSP) peab üleval olema; avicii-heli käivitab selle
+	local i=0
+	while [ $i -lt 60 ]; do
+		for d in /sys/bus/msm_subsys/devices/*; do [ "$(cat $d/name)" = adsp ] && [ "$(cat $d/state)" = ONLINE ] && return 0; done
+		sleep 1; i=$((i+1))
+	done
+	eerror "ADSP ei tõusnud"; return 1
+}

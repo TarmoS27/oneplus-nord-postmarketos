@@ -1,0 +1,15 @@
+#!/bin/sh
+# Käivitab Phoshi ja ekraaniklaviatuuri; $$ on pärast exec-i phosh ise.
+(
+    sleep 3; n=0
+    while kill -0 $$ 2>/dev/null && [ $n -lt 5 ]; do
+        /usr/bin/phosh-osk-stevia --allow-replacement; n=$((n+1)); sleep 2
+    done
+) &
+( sleep 6; exec /usr/local/bin/avicii-aratus ) > "$HOME/avicii-aratus.log" 2>&1 &
+( sleep 5; exec /usr/libexec/gsd-rfkill ) > /dev/null 2>&1 &
+/usr/local/bin/avicii-seanss > "$HOME/avicii-seanss.log" 2>&1 &
+/usr/local/bin/avicii-liugur > "$HOME/avicii-liugur.log" 2>&1 &
+/usr/local/bin/avicii-helinupud > "$HOME/avicii-helinupud.log" 2>&1 &
+i=0; while [ $i -lt 30 ] && ! gdbus call --system -d net.hadess.SensorProxy -o /net/hadess/SensorProxy -m org.freedesktop.DBus.Properties.Get net.hadess.SensorProxy HasAccelerometer 2>/dev/null | grep -q true; do sleep 1; i=$((i+1)); done
+exec /usr/libexec/phosh

@@ -1,0 +1,11 @@
+#!/sbin/openrc-run
+description="OnePlus Nordi aku säästmine"
+depend() { after avicii-wifi avicii-heli avicii-bt; }
+start() {
+	if [ -e /var/lib/avicii-aku/pooleli ]; then ewarn "eelmine käivitus jäi pooleli, jätan vahele"; return 0; fi
+	ebegin "Aku säästmine (rakendub 45 s pärast)"
+	setsid sh -c 'sleep 45; mkdir -p /var/lib/avicii-aku; touch /var/lib/avicii-aku/pooleli; sync; /usr/local/sbin/avicii-aku; sleep 60; rm -f /var/lib/avicii-aku/pooleli; sync' > /dev/null 2>&1 < /dev/null &
+	eend 0
+}
+# Korralikul seiskamisel (taaskäivitus/väljalülitus) eemalda kaitselukk: lukk peab blokeerima ainult krahhi järel
+stop() { rm -f /var/lib/avicii-aku/pooleli; sync; return 0; }

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Foto (taga)
+Comment=Tee foto tagakaameraga (salvestub Pildid → Camera)
+Exec=/usr/local/bin/avicii-kaamera taga
+Icon=camera-photo
+Terminal=false
+Categories=Graphics;Photography;
